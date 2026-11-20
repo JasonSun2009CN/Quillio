@@ -1,0 +1,340 @@
+/* ==========================================================================
+   Quillio — MCQ question block
+   ========================================================================== */
+
+.block-mcq {
+  margin: 6px 0;
+}
+
+.mcq-card {
+  position: relative;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.mcq-card:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.mcq-card.uploading {
+  opacity: 0.7;
+}
+
+.mcq-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.mcq-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mcq-badge {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.mcq-mode {
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+.mcq-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mcq-action {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.mcq-action:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.mcq-action.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mcq-stem,
+.mcq-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.mcq-field-label {
+  flex: 0 0 auto;
+  min-width: 38px;
+  padding-top: 6px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.mcq-stem .mcq-editable,
+.mcq-note .mcq-editable {
+  flex: 1;
+  min-width: 0;
+}
+
+.mcq-stem {
+  margin-bottom: 2px;
+}
+
+.mcq-stem-text {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.mcq-question-text {
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.mcq-editable img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  vertical-align: bottom;
+}
+
+.mcq-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 2px;
+}
+
+.mcq-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 2px 4px 2px 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.mcq-option:hover {
+  background: var(--hover);
+}
+
+.mcq-option.is-picked {
+  border-color: var(--border);
+  background: var(--bg-secondary);
+}
+
+.mcq-option.is-wrong {
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
+  background: var(--danger-soft);
+}
+
+.mcq-option.is-correct {
+  border-color: color-mix(in srgb, var(--success) 38%, transparent);
+  background: var(--callout-green);
+}
+
+.mcq-option-mark {
+  display: flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.mcq-option-mark:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.mcq-option.is-picked .mcq-option-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.mcq-option.is-wrong .mcq-option-mark {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+}
+
+.mcq-option.is-correct .mcq-option-mark {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+
+.mcq-option-text {
+  flex: 1;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.mcq-option.is-wrong .mcq-option-text {
+  color: var(--danger);
+}
+
+.mcq-option.is-correct .mcq-option-text {
+  color: var(--success);
+}
+
+.mcq-option-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-top: 3px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.mcq-option:hover .mcq-option-actions,
+.mcq-option:focus-within .mcq-option-actions {
+  opacity: 1;
+}
+
+.mcq-option-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+}
+
+.mcq-option-btn:hover {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+
+.mcq-correct-btn.active {
+  background: var(--callout-green);
+  color: var(--success);
+}
+
+.mcq-remove-btn:hover {
+  color: var(--danger);
+}
+
+.mcq-options-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0 32px;
+}
+
+.mcq-add-option {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.mcq-add-option:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.mcq-add-option:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.mcq-limit {
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+.mcq-hint {
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+.mcq-note {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.mcq-note-text {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* Touch devices have no hover, so keep the option actions visible. */
+@media (hover: none), (pointer: coarse) {
+  .mcq-option-actions {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  .mcq-card {
+    padding: 8px 10px 10px;
+  }
+
+  .mcq-action span {
+    display: none;
+  }
+
+  .mcq-field-label {
+    min-width: 0;
+    padding-top: 5px;
+  }
+
+  .mcq-options-footer {
+    margin-left: 0;
+  }
+}
+
+.turn-glyph.turn-mcq {
+  font-size: 8px;
+  letter-spacing: -0.02em;
+}

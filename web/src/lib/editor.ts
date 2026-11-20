@@ -1,5 +1,5 @@
 import type { Block, BlockType } from '../types';
-import { escapeHtml } from './utils';
+import { blockPlainText, escapeHtml } from './utils';
 
 export const EDITABLE_TYPES: BlockType[] = [
   'paragraph',
@@ -20,6 +20,7 @@ export const EDITABLE_TYPES: BlockType[] = [
   'code',
   'synced',
   'columns',
+  'mcq',
 ];
 
 export const LIST_TYPES: BlockType[] = ['bulleted', 'numbered', 'todo'];
@@ -145,17 +146,49 @@ export function codeHtmlFromText(text: string) {
   return escapeHtml(text).replaceAll('\n', '<br>');
 }
 
-export function sanitizePastedHtml(html: string) {
+export function sanitizePastedHtml(html: string, allowImages = false) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script, style, meta, link, iframe, object, embed, img').forEach((node) => node.remove());
+  doc
+    .querySelectorAll(
+      allowImages
+        ? 'script, style, meta, link, iframe, object, embed'
+        : 'script, style, meta, link, iframe, object, embed, img'
+    )
+    .forEach((node) => node.remove());
   doc.querySelectorAll('p, div, section, article, header, footer, li').forEach((node) => {
     node.replaceWith(...Array.from(node.childNodes), document.createElement('br'));
   });
-  const allowed = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'CODE', 'A', 'BR', 'MARK', 'SPAN']);
+  const allowed = new Set([
+    'B',
+    'STRONG',
+    'I',
+    'EM',
+    'U',
+    'S',
+    'STRIKE',
+    'DEL',
+    'CODE',
+    'A',
+    'BR',
+    'MARK',
+    'SPAN',
+    ...(allowImages ? ['IMG'] : []),
+  ]);
   const walk = (node: Element) => {
     for (const child of Array.from(node.children)) {
       if (!allowed.has(child.tagName)) {
         child.replaceWith(...Array.from(child.childNodes));
+        continue;
+      }
+      if (child.tagName === 'IMG') {
+        const src = child.getAttribute('src') || '';
+        if (!/^(https?:\/\/|\/uploads\/)/i.test(src)) {
+          child.remove();
+          continue;
+        }
+        for (const attr of Array.from(child.attributes)) {
+          if (attr.name !== 'src' && attr.name !== 'alt') child.removeAttribute(attr.name);
+        }
         continue;
       }
       for (const attr of Array.from(child.attributes)) {
@@ -179,6 +212,7 @@ export function sanitizePastedHtml(html: string) {
 export function wordCount(blocks: Block[]) {
   const text = blocks
     .map((block) => {
+      if (block.type === 'mcq') return blockPlainText(block);
       const div = document.createElement('div');
       div.innerHTML = block.html || '';
       return div.textContent || '';
@@ -211,6 +245,7 @@ export const TURN_TYPES: {
   { type: 'code', label: 'Code', icon: '</>', group: 'Blocks' },
   { type: 'quote', label: 'Quote', icon: '❝', group: 'Blocks' },
   { type: 'callout', label: 'Callout', icon: '💡', group: 'Blocks' },
+  { type: 'mcq', label: 'MCQ question', icon: 'MCQ', group: 'Blocks' },
   { type: 'equation', label: 'Block equation', icon: '∑', group: 'Blocks' },
   { type: 'synced', label: 'Synced block', icon: '⟳', group: 'Blocks' },
   { type: 'toggle_h1', label: 'Toggle heading 1', icon: '▸H1', group: 'Toggle headings' },

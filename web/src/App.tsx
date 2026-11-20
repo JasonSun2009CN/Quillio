@@ -42,7 +42,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpenState] = useState(() => {
     try {
       if (window.innerWidth < 860) return false;
-      return localStorage.getItem('noting.sidebar') !== 'closed';
+      return localStorage.getItem('quillio.sidebar') !== 'closed';
     } catch {
       return true;
     }
@@ -50,7 +50,7 @@ export default function App() {
 
   const [theme, setThemeState] = useState<ThemePreference>(() => {
     try {
-      const stored = localStorage.getItem('noting.theme') as ThemePreference | null;
+      const stored = localStorage.getItem('quillio.theme') as ThemePreference | null;
       if (stored === 'light' || stored === 'dark' || stored === 'system') return stored;
     } catch {
       // ignore
@@ -68,7 +68,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiConfig, setAIConfig] = useState<AIConfig>(() => {
     try {
-      const stored = localStorage.getItem('noting.ai');
+      const stored = localStorage.getItem('quillio.ai');
       if (stored) return { ...AI_DEFAULTS, ...JSON.parse(stored) };
     } catch {
       // ignore
@@ -115,7 +115,7 @@ export default function App() {
     let cancelled = false;
     refreshPages()
       .catch((error) => {
-        toast(error?.message || 'Could not connect to the Noting server.', 'error');
+        toast(error?.message || 'Could not connect to the Quillio server.', 'error');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -141,7 +141,7 @@ export default function App() {
       if (!pages.length) return;
       let last = '';
       try {
-        last = localStorage.getItem('noting.lastPage') || '';
+        last = localStorage.getItem('quillio.lastPage') || '';
       } catch {
         // ignore
       }
@@ -153,7 +153,7 @@ export default function App() {
     }
     if (route.view === 'page') {
       try {
-        localStorage.setItem('noting.lastPage', route.pageId);
+        localStorage.setItem('quillio.lastPage', route.pageId);
       } catch {
         // ignore
       }
@@ -168,7 +168,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('noting.theme', theme);
+      localStorage.setItem('quillio.theme', theme);
     } catch {
       // ignore
     }
@@ -182,7 +182,7 @@ export default function App() {
   const setSidebarOpen = useCallback((open: boolean) => {
     setSidebarOpenState(open);
     try {
-      localStorage.setItem('noting.sidebar', open ? 'open' : 'closed');
+      localStorage.setItem('quillio.sidebar', open ? 'open' : 'closed');
     } catch {
       // ignore
     }
@@ -389,7 +389,7 @@ export default function App() {
   const saveAIConfig = useCallback((config: AIConfig) => {
     setAIConfig(config);
     try {
-      localStorage.setItem('noting.ai', JSON.stringify(config));
+      localStorage.setItem('quillio.ai', JSON.stringify(config));
     } catch {
       // ignore
     }

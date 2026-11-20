@@ -1,6 +1,6 @@
-# Noting website
+# Quillio website
 
-Static marketing site for Noting. No build step, no dependencies.
+Static marketing site for Quillio. No build step, no dependencies.
 
 ```bash
 python3 -m http.server 8000 --directory site

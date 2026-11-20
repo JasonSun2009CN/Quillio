@@ -6,12 +6,23 @@ import Database from 'better-sqlite3';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(__dirname, '..');
-export const DATA_DIR = process.env.NOTING_DATA_DIR || path.join(ROOT, 'data');
+export const DATA_DIR = process.env.QUILLIO_DATA_DIR || path.join(ROOT, 'data');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-export const db = new Database(path.join(DATA_DIR, 'noting.db'));
+// Rebrand migration: rename the legacy noting.db (and its WAL sidecars) to quillio.db
+// the first time an old data directory is opened.
+const dbPath = path.join(DATA_DIR, 'quillio.db');
+const legacyDbPath = path.join(DATA_DIR, 'noting.db');
+if (!fs.existsSync(dbPath) && fs.existsSync(legacyDbPath)) {
+  for (const suffix of ['', '-wal', '-shm']) {
+    const from = legacyDbPath + suffix;
+    if (fs.existsSync(from)) fs.renameSync(from, dbPath + suffix);
+  }
+}
+
+export const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 

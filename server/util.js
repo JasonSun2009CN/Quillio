@@ -26,6 +26,7 @@ const ALLOWED_BLOCK_TYPES = new Set([
   'image',
   'page',
   'database',
+  'mcq',
 ]);
 
 const SANITIZE_OPTIONS = {
@@ -45,9 +46,27 @@ const SANITIZE_OPTIONS = {
   disallowedTagsMode: 'discard',
 };
 
+// MCQ fields are rich text and may contain inline images alongside text.
+const RICH_SANITIZE_OPTIONS = {
+  ...SANITIZE_OPTIONS,
+  allowedTags: [...SANITIZE_OPTIONS.allowedTags, 'img'],
+  allowedAttributes: {
+    ...SANITIZE_OPTIONS.allowedAttributes,
+    img: ['src', 'alt'],
+  },
+};
+
 export function cleanHtml(html) {
   if (typeof html !== 'string') return '';
   return sanitizeHtml(html.slice(0, 200_000), SANITIZE_OPTIONS);
+}
+
+export function cleanRichHtml(html) {
+  if (typeof html !== 'string') return '';
+  return sanitizeHtml(html.slice(0, 200_000), RICH_SANITIZE_OPTIONS).replace(
+    /<img\b(?![^>]*\bsrc=)[^>]*>/gi,
+    ''
+  );
 }
 
 export function safeJson(value, fallback) {
@@ -72,7 +91,9 @@ export function sanitizeBlocks(input) {
       html:
         type === 'divider' || type === 'image' || type === 'page' || type === 'equation' || type === 'columns'
           ? ''
-          : cleanHtml(raw.html || ''),
+          : type === 'mcq'
+            ? cleanRichHtml(raw.html || '')
+            : cleanHtml(raw.html || ''),
       props: sanitizeProps(type, props),
       indent: Math.max(0, Math.min(8, Number(raw.indent) || 0)),
     });
@@ -121,6 +142,28 @@ function sanitizeProps(type, props) {
     const color = str(props.color, 24);
     if (color) out.color = color;
   }
+  if (type === 'mcq') {
+    out.stem = cleanRichHtml(str(props.stem, 20000) || '');
+    out.note = cleanRichHtml(str(props.note, 20000) || '');
+    const rawOptions = Array.isArray(props.options) ? props.options.slice(0, 8) : [];
+    const options = [];
+    const seen = new Set();
+    for (const option of rawOptions) {
+      if (!option || typeof option !== 'object') continue;
+      let id = str(option.id, 64);
+      if (!id || seen.has(id)) id = uid();
+      seen.add(id);
+      options.push({ id, html: cleanRichHtml(str(option.html, 5000) || '') });
+    }
+    while (options.length < 2) options.push({ id: uid(), html: '' });
+    out.options = options;
+    const optionIds = new Set(options.map((option) => option.id));
+    const answer = str(props.answer, 64);
+    const firstPick = str(props.firstPick, 64);
+    out.answer = answer && optionIds.has(answer) ? answer : '';
+    out.firstPick = firstPick && optionIds.has(firstPick) ? firstPick : '';
+    out.showAnswer = props.showAnswer === true;
+  }
   return out;
 }
 
@@ -146,6 +189,37 @@ export function htmlToText(html = '') {
     .trim();
 }
 
+/** Flattens a block into searchable plain text, including props-only content. */
+export function blockSearchText(block) {
+  if (!block) return '';
+  const props = block.props || {};
+  if (block.type === 'mcq') {
+    return [
+      props.stem,
+      block.html,
+      ...(Array.isArray(props.options) ? props.options.map((option) => option.html) : []),
+      props.note,
+    ]
+      .map((html) => htmlToText(html || ''))
+      .filter(Boolean)
+      .join(' ');
+  }
+  if (block.type === 'image') {
+    return [props.caption, props.src]
+      .map((value) => htmlToText(value || ''))
+      .filter(Boolean)
+      .join(' ');
+  }
+  if (block.type === 'equation') return htmlToText(props.tex || '');
+  if (block.type === 'columns') {
+    return (Array.isArray(props.cells) ? props.cells : [])
+      .map((cell) => htmlToText(cell || ''))
+      .filter(Boolean)
+      .join(' ');
+  }
+  return htmlToText(block.html);
+}
+
 /** Minimal HTML → Markdown for inline content. */
 export function htmlToMarkdown(html = '') {
   let out = String(html);
@@ -155,6 +229,11 @@ export function htmlToMarkdown(html = '') {
   out = out.replace(/<(s|strike|del)>(.*?)<\/\1>/gis, '~~$2~~');
   out = out.replace(/<code>(.*?)<\/code>/gis, '`$1`');
   out = out.replace(/<mark>(.*?)<\/mark>/gis, '==$1==');
+  out = out.replace(/<img\b[^>]*>/gi, (tag) => {
+    const src = tag.match(/\bsrc="([^"]*)"/i)?.[1] || '';
+    const alt = tag.match(/\balt="([^"]*)"/i)?.[1] || '';
+    return src ? `![${alt}](${src})` : '';
+  });
   out = out.replace(/<a[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gis, '[$2]($1)');
   out = out.replace(/<[^>]+>/g, '');
   out = out
@@ -243,6 +322,35 @@ export function blocksToMarkdown(page, blocks, database) {
         if (cells.length) lines.push(cells.join(' | '));
         break;
       }
+      case 'mcq': {
+        const props = block.props || {};
+        const options = Array.isArray(props.options) ? props.options : [];
+        const stem = htmlToMarkdown(props.stem || '');
+        const question = htmlToMarkdown(block.html);
+        if (stem) {
+          lines.push(`> ${stem}`);
+          lines.push('');
+        }
+        if (question) lines.push(question);
+        options.forEach((option, index) => {
+          lines.push(`- ${mcqOptionLetter(index)}. ${htmlToMarkdown(option.html || '')}`);
+        });
+        const answerIndex = options.findIndex((option) => option.id === props.answer);
+        const firstIndex = options.findIndex((option) => option.id === props.firstPick);
+        if (answerIndex >= 0) {
+          lines.push('');
+          lines.push(`**Answer: ${mcqOptionLetter(answerIndex)}**`);
+        }
+        if (firstIndex >= 0 && firstIndex !== answerIndex) {
+          lines.push(`First pick: ${mcqOptionLetter(firstIndex)}`);
+        }
+        const note = htmlToMarkdown(props.note || '');
+        if (note) {
+          lines.push('');
+          lines.push(`> Notes: ${note}`);
+        }
+        break;
+      }
       case 'code':
         lines.push('```' + (block.props?.language && block.props.language !== 'plain text' ? block.props.language : ''));
         lines.push(htmlToText(block.html));
@@ -263,6 +371,10 @@ export function blocksToMarkdown(page, blocks, database) {
     lines.push('');
   }
   return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+function mcqOptionLetter(index) {
+  return String.fromCharCode(65 + index);
 }
 
 function formatDbValue(prop, value) {

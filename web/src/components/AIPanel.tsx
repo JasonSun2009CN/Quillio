@@ -72,7 +72,7 @@ const SUGGESTIONS = [
 
 function buildSystemPrompt(page: Page, contextText: string) {
   const context = contextText.trim().slice(0, 14_000) || 'This page is currently empty.';
-  return `You are Noting AI, a thoughtful writing and thinking partner embedded in a private, self-hosted Notion-like workspace. Respond in the same language the user writes in. Be direct, practical, and grounded in the page context. Use Markdown for structure. Never invent facts about the user. When asked to write or edit, return ready-to-use text without preamble.
+  return `You are Quillio AI, a thoughtful writing and thinking partner embedded in a private, self-hosted workspace. Respond in the same language the user writes in. Be direct, practical, and grounded in the page context. Use Markdown for structure. Never invent facts about the user. When asked to write or edit, return ready-to-use text without preamble.
 
 CURRENT PAGE
 Title: ${page.title?.trim() || 'Untitled'}
@@ -101,7 +101,7 @@ export default function AIPanel({ page, contextText, onInsert }: AIPanelProps) {
     if (!prompt || isStreaming) return;
     if (needsKey || needsModel) {
       toast(
-        needsKey ? 'Add your API key to start using Noting AI.' : 'Choose a model in AI settings.',
+        needsKey ? 'Add your API key to start using Quillio AI.' : 'Choose a model in AI settings.',
         'error'
       );
       setSettingsOpen(true);
@@ -214,14 +214,14 @@ export default function AIPanel({ page, contextText, onInsert }: AIPanelProps) {
   };
 
   return (
-    <aside className="ai-panel" aria-label="Noting AI">
+    <aside className="ai-panel" aria-label="Quillio AI">
       <header className="ai-header">
         <div className="ai-title">
           <span className="ai-orb small">
             <Sparkles size={15} />
           </span>
           <div>
-            <strong>Noting AI</strong>
+            <strong>Quillio AI</strong>
             <span>Your notes, your key</span>
           </div>
         </div>
@@ -354,7 +354,7 @@ export default function AIPanel({ page, contextText, onInsert }: AIPanelProps) {
           ref={inputRef}
           value={input}
           rows={1}
-          placeholder={isStreaming ? 'Noting AI is writing…' : 'Ask anything about this page…'}
+          placeholder={isStreaming ? 'Quillio AI is writing…' : 'Ask anything about this page…'}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {

@@ -1,6 +1,6 @@
-appId: com.noting.desktop
-productName: Noting
-copyright: Copyright © 2026 Noting contributors
+appId: com.quillio.desktop
+productName: Quillio
+copyright: Copyright © 2026 Quillio contributors
 
 # build/icon.icns, icon.ico and icon.png are derived from web/public/favicon.svg.
 
@@ -52,7 +52,7 @@ nsis:
 linux:
   category: Office
   icon: build/icon.png
-  maintainer: Noting contributors <noting@users.noreply.github.com>
+  maintainer: Quillio contributors <quillio@users.noreply.github.com>
   synopsis: Private, self-hosted workspace with a block editor
   target:
     - AppImage

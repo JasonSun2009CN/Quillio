@@ -13,8 +13,8 @@ const PORT_ATTEMPTS = 10;
 let serverHandle = null;
 let mainWindow = null;
 
-app.setName('Noting');
-if (process.platform === 'win32') app.setAppUserModelId('com.noting.desktop');
+app.setName('Quillio');
+if (process.platform === 'win32') app.setAppUserModelId('com.quillio.desktop');
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -30,12 +30,12 @@ if (!app.requestSingleInstanceLock()) {
 
 async function start() {
   const dataDir = path.join(app.getPath('userData'), 'data');
-  process.env.NOTING_DATA_DIR = dataDir;
-  process.env.NOTING_DIST_DIR = isPackaged
+  process.env.QUILLIO_DATA_DIR = dataDir;
+  process.env.QUILLIO_DIST_DIR = isPackaged
     ? path.join(process.resourcesPath, 'dist')
     : path.join(__dirname, '..', 'dist');
   // The desktop app is only reachable on loopback, so the web password must not apply.
-  delete process.env.NOTING_PASSWORD;
+  delete process.env.QUILLIO_PASSWORD;
 
   // Import after the environment is set: server/db.js resolves paths on import.
   const { startServer } = await import('../server/index.js');
@@ -104,6 +104,6 @@ app.on('before-quit', () => {
 
 function fail(error) {
   console.error(error);
-  dialog.showErrorBox('Noting could not start', error?.stack || String(error));
+  dialog.showErrorBox('Quillio could not start', error?.stack || String(error));
   app.quit();
 }

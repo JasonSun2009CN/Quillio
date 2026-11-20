@@ -130,7 +130,7 @@ export default function PageView({ pageId }: PageViewProps) {
 
   useEffect(() => {
     if (!livePage) return;
-    document.title = `${livePage.title?.trim() || 'Untitled'} · Noting`;
+    document.title = `${livePage.title?.trim() || 'Untitled'} · Quillio`;
   }, [livePage?.title]);
 
   useEffect(() => {
@@ -375,7 +375,7 @@ export default function PageView({ pageId }: PageViewProps) {
           <button
             className={cn('ai-topbar-button', aiOpen && 'active')}
             onClick={() => setAIOpen(!aiOpen)}
-            title="Noting AI"
+            title="Quillio AI"
           >
             <Sparkles size={15} />
             <span>AI</span>

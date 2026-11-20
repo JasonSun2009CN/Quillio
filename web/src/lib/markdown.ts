@@ -1,7 +1,7 @@
 import type { Block, BlockType } from '../types';
 import { escapeHtml, uid } from './utils';
 
-/** Converts a subset of inline markdown to the HTML subset Noting stores. */
+/** Converts a subset of inline markdown to the HTML subset Quillio stores. */
 export function inlineMarkdownToHtml(input: string) {
   const codes: string[] = [];
   let text = escapeHtml(input || '');
@@ -24,7 +24,7 @@ function makeBlock(type: BlockType, html: string, indent: number, props: Block['
   return { id: uid(), type, html, props, indent: Math.max(0, Math.min(8, indent)) };
 }
 
-/** Turns AI/Markdown output into Notion-style blocks. */
+/** Turns AI/Markdown output into Quillio blocks. */
 export function markdownToBlocks(markdown: string): Block[] {
   const lines = String(markdown || '').replaceAll('\r\n', '\n').split('\n');
   const blocks: Block[] = [];

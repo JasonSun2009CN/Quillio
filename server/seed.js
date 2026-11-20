@@ -81,7 +81,7 @@ export function seedDatabase() {
   db.transaction(() => {
     insertPage({
       id: welcomeId,
-      title: 'Welcome to Noting',
+      title: 'Welcome to Quillio',
       icon: '👋',
       cover: 'gradient:peach',
       favorite: true,
@@ -132,7 +132,7 @@ export function seedDatabase() {
       ),
       p(''),
       h2('Everything you need to think'),
-      p('Noting is a block-based workspace inspired by Notion. Every piece of content is a block, so you can rearrange ideas as easily as you rearrange thoughts.'),
+      p('Quillio is a block-based workspace. Every piece of content is a block, so you can rearrange ideas as easily as you rearrange thoughts.'),
       bullet('Type <code>/</code> on an empty line to insert anything — headings, lists, toggles, code, images or a new page.'),
       bullet('Press <code>Tab</code> to nest blocks, <code>Shift + Tab</code> to outdent.'),
       bullet('Hover a block and drag the <strong>⋮⋮</strong> handle to move it around.'),
@@ -156,7 +156,7 @@ export function seedDatabase() {
       },
       p(''),
       h2('Pages inside pages'),
-      p('Notion-style nesting keeps everything tidy. Open a page below to explore:'),
+      p('Nested pages keep everything tidy. Open a page below to explore:'),
       { type: 'page', html: '', props: { pageId: guideId } },
       { type: 'page', html: '', props: { pageId: shortcutsId } },
       p(''),
@@ -165,7 +165,7 @@ export function seedDatabase() {
       { type: 'page', html: '', props: { pageId: readingId } },
       p(''),
       h2('Bring your own AI'),
-      p('Open the AI panel with the ✨ button in the top right, or type <code>/ai</code>. Your key is stored in this browser and sent through your own Noting server to the provider you choose — never to anyone else.'),
+      p('Open the AI panel with the ✨ button in the top right, or type <code>/ai</code>. Your key is stored in this browser and sent through your own Quillio server to the provider you choose — never to anyone else.'),
       code(
         `// Configure any OpenAI-compatible endpoint
 {
@@ -181,7 +181,7 @@ export function seedDatabase() {
 
     insertBlocks(guideId, [
       h1('Feature guide'),
-      p('A quick tour of what Noting can do.'),
+      p('A quick tour of what Quillio can do.'),
       h2('Blocks'),
       p('Every line is a block. Click into any block and use the toolbar or slash menu.'),
       bullet('Headings, paragraphs and quotes', 0),
@@ -201,7 +201,7 @@ export function seedDatabase() {
       h2('Databases'),
       p('Create a database from the sidebar <strong>+</strong> menu. Add properties, switch views, and open rows to edit them in a side panel.'),
       h2('Your data'),
-      p('Everything lives in a single SQLite file under <code>data/noting.db</code>. Back it up by copying that file.'),
+      p('Everything lives in a single SQLite file under <code>data/quillio.db</code>. Back it up by copying that file.'),
     ]);
 
     insertBlocks(shortcutsId, [

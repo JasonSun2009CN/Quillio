@@ -1,6 +1,6 @@
-/* Noting marketing site */
+/* Quillio marketing site */
 
-const REPO = "JasonSun2009CN/Noting";
+const REPO = "JasonSun2009CN/Quillio";
 const RELEASES_URL = `https://github.com/${REPO}/releases`;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isZh = document.documentElement.lang.toLowerCase().startsWith("zh");
@@ -250,7 +250,7 @@ async function upgradeDownloads() {
 
   const platform = detectPlatform();
   const primary = platform ? pickAsset(release.assets, platform) : null;
-  const heroTitle = release.tag_name ? `Noting ${release.tag_name}` : "Noting";
+  const heroTitle = release.tag_name ? `Quillio ${release.tag_name}` : "Quillio";
 
   if (primary) {
     const platformName = platform === "mac" ? "macOS" : platform === "win" ? "Windows" : "Linux";

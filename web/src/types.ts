@@ -20,7 +20,8 @@ export type BlockType =
   | 'columns'
   | 'divider'
   | 'image'
-  | 'page';
+  | 'page'
+  | 'mcq';
 
 export type PageType = 'page' | 'database';
 export type PropType = 'text' | 'number' | 'select' | 'multi_select' | 'checkbox' | 'date' | 'url';
@@ -54,6 +55,11 @@ export interface Page {
   updatedAt: number;
 }
 
+export interface McqOption {
+  id: string;
+  html: string;
+}
+
 export interface BlockProps {
   checked?: boolean;
   collapsed?: boolean;
@@ -67,6 +73,13 @@ export interface BlockProps {
   syncId?: string;
   columns?: number;
   cells?: string[];
+  // MCQ block
+  stem?: string;
+  options?: McqOption[];
+  answer?: string;
+  firstPick?: string;
+  note?: string;
+  showAnswer?: boolean;
 }
 
 export interface Block {

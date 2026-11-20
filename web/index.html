@@ -4,12 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <meta name="theme-color" content="#ffffff" />
-    <title>Noting</title>
+    <title>Quillio</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       (() => {
         try {
-          const stored = localStorage.getItem('noting.theme') || 'system';
+          // One-time rebrand migration: carry settings saved under the old
+          // `noting.*` keys over to `quillio.*` before anything reads them.
+          const legacyKeys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith('noting.')) legacyKeys.push(key);
+          }
+          for (const key of legacyKeys) {
+            const next = 'quillio.' + key.slice('noting.'.length);
+            if (localStorage.getItem(next) === null) {
+              localStorage.setItem(next, localStorage.getItem(key));
+            }
+          }
+          const stored = localStorage.getItem('quillio.theme') || 'system';
           const dark =
             stored === 'dark' ||
             (stored === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);

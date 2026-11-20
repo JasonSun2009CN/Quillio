@@ -10,7 +10,7 @@ RUN npm run build
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
 ENV PORT=4000
-ENV NOTING_DATA_DIR=/data
+ENV QUILLIO_DATA_DIR=/data
 WORKDIR /app
 
 COPY package.json package-lock.json ./

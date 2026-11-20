@@ -260,7 +260,7 @@ export default function SettingsModal() {
             <section className="settings-section">
               <header className="settings-header">
                 <div>
-                  <h2>Noting AI</h2>
+                  <h2>Quillio AI</h2>
                   <p>
                     Bring your own key. Requests go from your browser through this server straight to
                     the provider you choose, and keys are stored in local storage only.
@@ -411,7 +411,7 @@ export default function SettingsModal() {
                 <div>
                   <strong>How requests flow</strong>
                   <span>
-                    Noting sends your key and prompt to its local proxy, which forwards them to the
+                    Quillio sends your key and prompt to its local proxy, which forwards them to the
                     provider and streams the reply back. Nothing is logged or stored on the server.
                   </span>
                 </div>
@@ -453,7 +453,7 @@ export default function SettingsModal() {
               <header className="settings-header">
                 <div>
                   <h2>Appearance</h2>
-                  <p>Choose how Noting looks on this device. Your preference is saved in the browser.</p>
+                  <p>Choose how Quillio looks on this device. Your preference is saved in the browser.</p>
                 </div>
               </header>
 
@@ -496,7 +496,7 @@ export default function SettingsModal() {
                 <div>
                   <strong>System theme</strong>
                   <span>
-                    When set to System, Noting follows your operating system and switches
+                    When set to System, Quillio follows your operating system and switches
                     automatically when it changes.
                   </span>
                 </div>
@@ -573,8 +573,8 @@ export default function SettingsModal() {
                 <div>
                   <strong>Single-user, self-hosted</strong>
                   <span>
-                    Noting is a personal workspace. Add a password with the{' '}
-                    <code>NOTING_PASSWORD</code> environment variable to protect it when hosting
+                    Quillio is a personal workspace. Add a password with the{' '}
+                    <code>QUILLIO_PASSWORD</code> environment variable to protect it when hosting
                     publicly.
                   </span>
                 </div>
@@ -597,7 +597,7 @@ export default function SettingsModal() {
             <section className="settings-section">
               <header className="settings-header">
                 <div>
-                  <h2>About Noting</h2>
+                  <h2>About Quillio</h2>
                   <p>A private, self-hosted home for your notes, docs, and databases.</p>
                 </div>
               </header>
@@ -608,7 +608,7 @@ export default function SettingsModal() {
                   <Sparkles size={14} />
                 </div>
                 <div>
-                  <strong>Noting</strong>
+                  <strong>Quillio</strong>
                   <span>Version 0.1.0 · Apache-2.0</span>
                 </div>
               </div>

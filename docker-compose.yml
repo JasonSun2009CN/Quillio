@@ -1,16 +1,16 @@
 services:
-  noting:
+  quillio:
     build: .
-    container_name: noting
+    container_name: quillio
     restart: unless-stopped
     ports:
       - "${PORT:-4000}:4000"
     environment:
       PORT: 4000
-      NOTING_DATA_DIR: /data
-      NOTING_PASSWORD: ${NOTING_PASSWORD:-}
+      QUILLIO_DATA_DIR: /data
+      QUILLIO_PASSWORD: ${QUILLIO_PASSWORD:-}
     volumes:
-      - noting-data:/data
+      - quillio-data:/data
 
 volumes:
-  noting-data:
+  quillio-data:

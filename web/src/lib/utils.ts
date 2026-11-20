@@ -54,7 +54,54 @@ export function stripHtmlPreserveLineBreaks(html: string) {
 export function blockPlainText(block: Block) {
   if (block.type === 'divider') return '';
   if (block.type === 'image') return block.props.caption || block.props.src || '';
+  if (block.type === 'mcq') return mcqToPlainText(block);
   return stripHtml(block.html);
+}
+
+export function mcqOptionLetter(index: number) {
+  return String.fromCharCode(65 + index);
+}
+
+/** Plain-text rendering of an MCQ block for copy, AI context, and word counts. */
+export function mcqToPlainText(
+  block: Block,
+  options: { includeAnswer?: boolean } = {}
+) {
+  const props = block.props || {};
+  const items = props.options || [];
+  const lines: string[] = [];
+  const stem = stripHtml(props.stem || '');
+  const question = stripHtml(block.html || '');
+  if (stem) lines.push(stem);
+  if (question) lines.push(question);
+  items.forEach((option, index) => {
+    lines.push(`${mcqOptionLetter(index)}. ${stripHtml(option.html || '')}`);
+  });
+  if (options.includeAnswer) {
+    const answerIndex = items.findIndex((option) => option.id === props.answer);
+    const firstIndex = items.findIndex((option) => option.id === props.firstPick);
+    if (answerIndex >= 0) lines.push(`Answer: ${mcqOptionLetter(answerIndex)}`);
+    if (firstIndex >= 0 && firstIndex !== answerIndex) {
+      lines.push(`First pick: ${mcqOptionLetter(firstIndex)}`);
+    }
+    const note = stripHtml(props.note || '');
+    if (note) lines.push(`Notes: ${note}`);
+  }
+  return lines.join('\n');
+}
+
+/** Flattens an MCQ block into inline HTML when turning it into another block type. */
+export function mcqToHtml(block: Block) {
+  const props = block.props || {};
+  const parts: string[] = [];
+  if (stripHtml(props.stem || '')) parts.push(props.stem || '');
+  if (stripHtml(block.html || '')) parts.push(block.html || '');
+  (props.options || []).forEach((option, index) => {
+    if (!stripHtml(option.html || '')) return;
+    parts.push(`${mcqOptionLetter(index)}. ${option.html}`);
+  });
+  if (stripHtml(props.note || '')) parts.push(props.note || '');
+  return parts.join('<br>');
 }
 
 export function blocksToPlainText(blocks: Block[]) {
@@ -84,6 +131,8 @@ export function blocksToPlainText(blocks: Block[]) {
           return `\`\`\`${block.props.language || ''}\n${text}\n\`\`\``;
         case 'toggle':
           return `▸ ${text}`;
+        case 'mcq':
+          return text;
         default:
           return `${indent}${text}`;
       }

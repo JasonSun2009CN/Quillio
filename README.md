@@ -1,10 +1,10 @@
-# Noting
+# Quillio
 
 A private, self-hosted workspace with a block editor, nested pages, databases, and
-bring-your-own-key AI. Built to feel like Notion while keeping every note in a SQLite
+bring-your-own-key AI. Built for focused writing while keeping every note in a SQLite
 file that you own.
 
-![Noting](docs/screenshot.png)
+![Quillio](docs/screenshot.png)
 
 ## Features
 
@@ -24,7 +24,7 @@ file that you own.
 - **Dark mode** — light, dark, or follow the system.
 - **Bring your own AI** — OpenAI, Anthropic, DeepSeek, OrcaRouter, Ollama, or any
   OpenAI-compatible endpoint. Your key stays in your browser and is sent only through
-  your own Noting server to the provider you choose.
+  your own Quillio server to the provider you choose.
 - **Self-hosted** — one Node process and one SQLite file. Optional password protection,
   Docker image, and no telemetry.
 
@@ -40,7 +40,7 @@ npm run dev
 - App: http://localhost:5173
 - API: http://localhost:4000
 
-The database is created automatically at `data/noting.db` the first time the server
+The database is created automatically at `data/quillio.db` the first time the server
 starts, along with a small demo workspace.
 
 ### Production
@@ -54,7 +54,7 @@ Open http://localhost:4000. To protect the workspace when hosting it publicly, s
 password:
 
 ```bash
-NOTING_PASSWORD='something-long' npm start
+QUILLIO_PASSWORD='something-long' npm start
 ```
 
 The browser will ask for any username and that password (HTTP Basic auth). Use HTTPS
@@ -69,8 +69,8 @@ docker compose up -d --build
 Or without Compose:
 
 ```bash
-docker build -t noting .
-docker run -d --name noting -p 4000:4000 -v noting-data:/data noting
+docker build -t quillio .
+docker run -d --name quillio -p 4000:4000 -v quillio-data:/data quillio
 ```
 
 The container stores its data in the `/data` volume.
@@ -98,10 +98,10 @@ unsigned unless the `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`,
 | Variable          | Default  | Description                                              |
 | ----------------- | -------- | -------------------------------------------------------- |
 | `PORT`            | `4000`   | Port for the API and the built frontend.                 |
-| `NOTING_PASSWORD` | _(unset)_| Enables HTTP Basic auth. Leave unset for a private LAN.  |
-| `NOTING_DATA_DIR` | `./data` | Directory for `noting.db` and uploaded images.           |
+| `QUILLIO_PASSWORD` | _(unset)_| Enables HTTP Basic auth. Leave unset for a private LAN.  |
+| `QUILLIO_DATA_DIR` | `./data` | Directory for `quillio.db` and uploaded images.           |
 
-Copy `.env.example` to `.env` and Noting loads it automatically on startup. Real
+Copy `.env.example` to `.env` and Quillio loads it automatically on startup. Real
 environment variables take precedence over values in `.env`.
 
 ## Connecting AI
@@ -111,8 +111,8 @@ environment variables take precedence over values in `.env`.
 3. Paste your API key and model, then press **Test connection**.
 4. Open the AI panel with `⌘J` / `Ctrl+J`, the ✨ button, or `/ai` inside the editor.
 
-Keys are stored in `localStorage` under `noting.ai`. They are never written to SQLite
-and never logged. The browser sends each request to the Noting server, which forwards
+Keys are stored in `localStorage` under `quillio.ai`. They are never written to SQLite
+and never logged. The browser sends each request to the Quillio server, which forwards
 it directly to your provider and streams the response back. Ollama can run without a
 key when it is available on the same machine as the server.
 
@@ -141,13 +141,13 @@ Everything lives in the `data/` directory next to the app:
 
 ```text
 data/
-├── noting.db        # SQLite database (pages, blocks, databases)
+├── quillio.db        # SQLite database (pages, blocks, databases)
 └── uploads/         # images uploaded into pages
 ```
 
-Back up the folder as a whole — copying `noting.db` while the server is running can
+Back up the folder as a whole — copying `quillio.db` while the server is running can
 miss recent writes because SQLite uses WAL mode. Stop the server first, or use
-`sqlite3 data/noting.db ".backup 'backup.db'"`.
+`sqlite3 data/quillio.db ".backup 'backup.db'"`.
 
 ## Development
 

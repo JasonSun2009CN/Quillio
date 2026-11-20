@@ -38,7 +38,7 @@ import { MenuItem, MenuLabel, MenuSeparator } from './MenuItems';
 
 function loadExpanded(): Set<string> {
   try {
-    const stored = localStorage.getItem('noting.expanded');
+    const stored = localStorage.getItem('quillio.expanded');
     if (stored) return new Set(JSON.parse(stored) as string[]);
   } catch {
     // ignore
@@ -101,7 +101,7 @@ export default function Sidebar() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('noting.expanded', JSON.stringify(Array.from(expanded)));
+      localStorage.setItem('quillio.expanded', JSON.stringify(Array.from(expanded)));
     } catch {
       // ignore
     }
@@ -428,7 +428,7 @@ export default function Sidebar() {
             onClick={() => openAI()}
           >
             <Sparkles size={16} className="ai-sparkle" />
-            <span>Noting AI</span>
+            <span>Quillio AI</span>
             <span className="nav-shortcut">{isMac() ? '⌘J' : 'Ctrl J'}</span>
           </button>
         </div>

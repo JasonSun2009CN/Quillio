@@ -26,7 +26,7 @@ import {
   parseRow,
   setMeta,
 } from './db.js';
-import { blocksToMarkdown, cleanHtml, htmlToText, sanitizeBlocks, uid } from './util.js';
+import { blockSearchText, blocksToMarkdown, sanitizeBlocks, uid } from './util.js';
 import { seedDatabase } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -36,15 +36,15 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 
 seedDatabase();
 
-if (process.env.NOTING_PASSWORD) {
+if (process.env.QUILLIO_PASSWORD) {
   app.use((req, res, next) => {
     const header = req.headers.authorization || '';
     if (header.startsWith('Basic ')) {
       const decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
       const password = decoded.slice(decoded.indexOf(':') + 1);
-      if (password === process.env.NOTING_PASSWORD) return next();
+      if (password === process.env.QUILLIO_PASSWORD) return next();
     }
-    res.set('WWW-Authenticate', 'Basic realm="Noting"');
+    res.set('WWW-Authenticate', 'Basic realm="Quillio"');
     return res.status(401).send('Authentication required');
   });
 }
@@ -427,37 +427,45 @@ api.get('/search', (req, res) => {
     .prepare(
       `SELECT DISTINCT p.* FROM pages p
        LEFT JOIN blocks b ON b.page_id = p.id
-       WHERE p.archived = 0 AND (p.title LIKE ? ESCAPE '\\' OR b.html LIKE ? ESCAPE '\\')
+       WHERE p.archived = 0 AND (
+         p.title LIKE ? ESCAPE '\\' OR
+         b.html LIKE ? ESCAPE '\\' OR
+         b.props LIKE ? ESCAPE '\\'
+       )
        ORDER BY p.updated_at DESC
        LIMIT 30`
     )
-    .all(like, like);
-  const results = pages.map((row) => {
+    .all(like, like, like);
+  const results = [];
+  for (const row of pages) {
     const page = parsePage(row);
+    const titleMatch = page.title.toLowerCase().includes(q.toLowerCase());
     let snippet = '';
-    if (!page.title.toLowerCase().includes(q.toLowerCase())) {
-      const match = db
-        .prepare('SELECT html FROM blocks WHERE page_id = ? ORDER BY sort_order')
-        .all(page.id)
-        .map((block) => htmlToText(block.html))
-        .find((text) => text.toLowerCase().includes(q.toLowerCase()));
-      if (match) {
-        const index = match.toLowerCase().indexOf(q.toLowerCase());
-        snippet = match.slice(Math.max(0, index - 40), index + q.length + 60).trim();
-      }
-    } else {
+    if (titleMatch) {
       const first = db
-        .prepare("SELECT html FROM blocks WHERE page_id = ? ORDER BY sort_order LIMIT 1")
+        .prepare('SELECT * FROM blocks WHERE page_id = ? ORDER BY sort_order LIMIT 1')
         .get(page.id);
-      snippet = first ? htmlToText(first.html).slice(0, 100) : '';
+      snippet = first ? blockSearchText(parseBlock(first)).slice(0, 100) : '';
+    } else {
+      const match = db
+        .prepare('SELECT * FROM blocks WHERE page_id = ? ORDER BY sort_order')
+        .all(page.id)
+        .map(parseBlock)
+        .map(blockSearchText)
+        .find((text) => text.toLowerCase().includes(q.toLowerCase()));
+      // A LIKE hit on the props JSON can come from a key such as "answer";
+      // only keep pages whose actual text contains the query.
+      if (!match) continue;
+      const index = match.toLowerCase().indexOf(q.toLowerCase());
+      snippet = match.slice(Math.max(0, index - 40), index + q.length + 60).trim();
     }
     const parent = page.parentId ? getPage(page.parentId) : null;
-    return {
+    results.push({
       ...page,
       snippet,
       parentTitle: parent?.title || '',
-    };
-  });
+    });
+  }
   res.json({ results });
 });
 
@@ -816,7 +824,7 @@ app.use((error, req, res, next) => {
 // Static frontend (production build)
 // ---------------------------------------------------------------------------
 
-const dist = process.env.NOTING_DIST_DIR || path.join(ROOT, 'dist');
+const dist = process.env.QUILLIO_DIST_DIR || path.join(ROOT, 'dist');
 if (fs.existsSync(dist)) {
   app.use(express.static(dist, { maxAge: '1h', index: false }));
   app.get('*', (req, res, next) => {
@@ -829,7 +837,7 @@ if (fs.existsSync(dist)) {
  * Start the HTTP server. Used by `npm start`, Docker and the Electron shell.
  * Resolves once the socket is listening with the real port (handy for port 0).
  */
-export function startServer({ port = PORT, host = process.env.NOTING_HOST || '0.0.0.0' } = {}) {
+export function startServer({ port = PORT, host = process.env.QUILLIO_HOST || '0.0.0.0' } = {}) {
   return new Promise((resolve, reject) => {
     const server = app.listen(port, host);
     const onError = (error) => {
@@ -855,7 +863,7 @@ const isDirectRun =
 if (isDirectRun) {
   startServer()
     .then(({ port }) => {
-      console.log(`Noting API listening on http://localhost:${port}`);
+      console.log(`Quillio API listening on http://localhost:${port}`);
       console.log(`Data directory: ${DATA_DIR}`);
     })
     .catch((error) => {

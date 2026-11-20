@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  blockSearchText,
   blocksToMarkdown,
   cleanHtml,
+  cleanRichHtml,
   escapeHtml,
   htmlToMarkdown,
   htmlToText,
@@ -152,4 +154,115 @@ test('blocksToMarkdown renders pages, lists, code, and databases', () => {
   );
   assert.match(dbMarkdown, /\| Title \| Status \|/);
   assert.match(dbMarkdown, /\| Dune \| Reading \|/);
+});
+
+test('sanitizeBlocks keeps MCQ rich text, images, and valid option references', () => {
+  const blocks = sanitizeBlocks([
+    {
+      id: 'mcq',
+      type: 'mcq',
+      html: '<b>Question</b><img src="/uploads/q.png" onerror="alert(1)">',
+      props: {
+        stem: '<i>Stem</i>',
+        note: '<script>x</script>Note',
+        options: [
+          { id: 'a', html: '<b>A</b><img src="/uploads/a.png">' },
+          { id: 'b', html: 'B' },
+          { id: 'b', html: 'duplicate id' },
+        ],
+        answer: 'a',
+        firstPick: 'missing',
+        showAnswer: true,
+      },
+    },
+  ]);
+
+  const block = blocks[0];
+  assert.equal(block.type, 'mcq');
+  assert.ok(block.html.includes('<b>Question</b>'));
+  assert.ok(block.html.includes('/uploads/q.png'));
+  assert.ok(!block.html.includes('onerror'));
+  assert.equal(block.props.stem, '<i>Stem</i>');
+  assert.equal(block.props.note, 'Note');
+  assert.equal(block.props.options.length, 3);
+  assert.equal(block.props.options[0].html, '<b>A</b><img src="/uploads/a.png" />');
+  assert.notEqual(block.props.options[1].id, block.props.options[2].id);
+  assert.equal(block.props.answer, 'a');
+  assert.equal(block.props.firstPick, '');
+  assert.equal(block.props.showAnswer, true);
+});
+
+test('sanitizeBlocks pads MCQ blocks to at least two options', () => {
+  const [block] = sanitizeBlocks([
+    { id: 'mcq', type: 'mcq', html: 'Q', props: { options: [{ id: 'a', html: 'A' }] } },
+  ]);
+  assert.equal(block.props.options.length, 2);
+  assert.equal(block.props.showAnswer, false);
+});
+
+test('cleanRichHtml drops images without a usable source', () => {
+  assert.equal(
+    cleanRichHtml('<img src="javascript:alert(1)"><img><img src="/uploads/ok.png">'),
+    '<img src="/uploads/ok.png" />'
+  );
+});
+
+test('blocksToMarkdown renders MCQ stems, options, answer, first pick, and notes', () => {
+  const markdown = blocksToMarkdown(
+    { title: 'Quiz', type: 'page' },
+    [
+      {
+        type: 'mcq',
+        html: 'What is <b>2 + 2</b>?',
+        props: {
+          stem: 'Basic arithmetic',
+          options: [
+            { id: 'a', html: '3' },
+            { id: 'b', html: '4' },
+            { id: 'c', html: '5' },
+          ],
+          answer: 'b',
+          firstPick: 'a',
+          note: 'Count on your fingers.',
+        },
+      },
+    ]
+  );
+  assert.match(markdown, /^> Basic arithmetic$/m);
+  assert.match(markdown, /What is \*\*2 \+ 2\*\*\?/);
+  assert.match(markdown, /^- A\. 3$/m);
+  assert.match(markdown, /^- B\. 4$/m);
+  assert.match(markdown, /^- C\. 5$/m);
+  assert.match(markdown, /\*\*Answer: B\*\*/);
+  assert.match(markdown, /^First pick: A$/m);
+  assert.match(markdown, /^> Notes: Count on your fingers\.$/m);
+});
+
+test('blockSearchText includes MCQ stems, options, and notes', () => {
+  const text = blockSearchText({
+    type: 'mcq',
+    html: 'Question text',
+    props: {
+      stem: 'Stem text',
+      options: [{ id: 'a', html: 'Option alpha' }, { id: 'b', html: 'Option beta' }],
+      note: 'Note text',
+    },
+  });
+  assert.ok(text.includes('Stem text'));
+  assert.ok(text.includes('Question text'));
+  assert.ok(text.includes('Option alpha'));
+  assert.ok(text.includes('Option beta'));
+  assert.ok(text.includes('Note text'));
+  assert.equal(
+    blockSearchText({ type: 'equation', html: '', props: { tex: 'E = mc^2' } }),
+    'E = mc^2'
+  );
+  assert.equal(
+    blockSearchText({ type: 'image', html: '', props: { src: '/uploads/a.png', caption: 'Chart' } }),
+    'Chart /uploads/a.png'
+  );
+  assert.equal(
+    blockSearchText({ type: 'columns', html: '', props: { cells: ['left', 'right'] } }),
+    'left right'
+  );
 });

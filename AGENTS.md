@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Noting: a self-hosted, Notion-like workspace (block editor, nested pages, databases, BYOK AI).
+Quillio: a self-hosted, Notion-adjacent workspace (block editor, nested pages, databases, BYOK AI).
 Node 22+, ESM, npm. Three targets share one codebase: web client + Express/SQLite server,
 Electron desktop shell, and a standalone static marketing site.
 
@@ -15,8 +15,8 @@ Electron desktop shell, and a standalone static marketing site.
 - `web/src` — React 19 + TypeScript client. `api.ts` is the only module that calls the server.
   `types.ts` mirrors the server's JSON shapes. Hash routing (`#/page/:id`, `#/trash`).
 - `web/src/styles.css` is the only stylesheet entry; it imports `styles/*.css` in order.
-- `desktop/main.js` — Electron shell; sets `NOTING_DATA_DIR`/`NOTING_DIST_DIR`, deletes
-  `NOTING_PASSWORD`, then dynamically imports `../server/index.js` (env must be set first).
+- `desktop/main.js` — Electron shell; sets `QUILLIO_DATA_DIR`/`QUILLIO_DIST_DIR`, deletes
+  `QUILLIO_PASSWORD`, then dynamically imports `../server/index.js` (env must be set first).
 - `site/` — static landing site, no build step and no npm dependencies; separate from the app.
 
 ## Commands
@@ -42,7 +42,7 @@ npm run seed    # DESTRUCTIVE: wipes all tables, recreates the demo workspace
 ## Blocks and data model gotchas
 
 - Schema is declared with `CREATE TABLE IF NOT EXISTS` in `server/db.js`; there is no migration
-  system. New columns need a manual `ALTER TABLE` (or reseed) for existing `data/noting.db`.
+  system. New columns need a manual `ALTER TABLE` (or reseed) for existing `data/quillio.db`.
 - Blocks save as a full-page replace: `PUT /api/pages/:id/blocks` deletes and reinserts every
   block. The editor autosaves 550ms after edits with the complete list plus a `beforeunload`
   keepalive flush — never send partial block lists.
@@ -62,12 +62,12 @@ npm run seed    # DESTRUCTIVE: wipes all tables, recreates the demo workspace
 
 ## Constraints
 
-- AI keys live only in browser `localStorage` (`noting.ai`) and are sent per request to
+- AI keys live only in browser `localStorage` (`quillio.ai`) and are sent per request to
   `/api/ai/*`, which streams to the provider. Never persist or log keys server-side.
 - Use relative URLs (`/api`, `/uploads`) in the client so the Vite proxy and Electron origin
   both work.
 - `data/` holds the SQLite DB and uploads; it is gitignored and present locally — never commit
-  it. Copying `noting.db` while running can miss WAL writes.
+  it. Copying `quillio.db` while running can miss WAL writes.
 - Uploads accept images only, max 12 MB, stored in `data/uploads` and served at `/uploads`.
 - CI: `.github/workflows/desktop.yml` runs tests, build, and electron-builder on `v*` tags or
   manual dispatch; `.github/workflows/pages.yml` deploys `site/` on pushes to `main` that touch

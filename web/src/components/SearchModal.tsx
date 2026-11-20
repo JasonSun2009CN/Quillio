@@ -142,7 +142,7 @@ export default function SearchModal() {
         },
         {
           id: 'ai',
-          label: 'Ask Noting AI',
+          label: 'Ask Quillio AI',
           subtitle: 'Think with your notes',
           icon: <Sparkles size={17} />,
           kind: 'action',
@@ -210,7 +210,7 @@ export default function SearchModal() {
       },
       {
         id: 'ask-ai',
-        label: `Ask Noting AI about “${trimmed}”`,
+        label: `Ask Quillio AI about “${trimmed}”`,
         subtitle: 'Use this page’s context',
         icon: <Sparkles size={17} />,
         kind: 'action',
@@ -268,7 +268,7 @@ export default function SearchModal() {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search pages, or ask Noting AI…"
+            placeholder="Search pages, or ask Quillio AI…"
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown') {
                 event.preventDefault();

@@ -1,8 +1,8 @@
-# Noting 简介
+# Quillio 简介
 
-Noting 是一个可以自己部署的笔记与知识库工具。它用起来像 Notion —— 块编辑器、无限层级的页面、数据库视图、全文搜索 —— 但所有内容都保存在你自己的服务器上，是一个你可以随时打包带走的 SQLite 文件。
+Quillio 是一个可以自己部署的笔记与知识库工具。它提供块编辑器、无限层级的页面、数据库视图、全文搜索 —— 但所有内容都保存在你自己的服务器上，是一个你可以随时打包带走的 SQLite 文件。
 
-如果你喜欢 Notion 的写作体验，却不想把笔记交给第三方，Noting 是为你准备的。
+如果你想要流畅的块编辑写作体验，却不想把笔记交给第三方，Quillio 是为你准备的。
 
 ## 它适合谁
 
@@ -43,7 +43,7 @@ npm run dev
 
 ```bash
 npm run build
-NOTING_PASSWORD='一个足够长的密码' npm start
+QUILLIO_PASSWORD='一个足够长的密码' npm start
 ```
 
 然后用 HTTPS 反向代理（Caddy、nginx 或 Tailscale）暴露到公网。也可以用 Docker：`docker compose up -d --build`。
@@ -54,10 +54,10 @@ NOTING_PASSWORD='一个足够长的密码' npm start
 
 ```text
 data/
-├── noting.db        # 页面、块、数据库
+├── quillio.db        # 页面、块、数据库
 └── uploads/         # 页面里上传的图片
 ```
 
-备份时请先停止服务，或使用 `sqlite3 data/noting.db ".backup 'backup.db'"`，因为 SQLite 运行在 WAL 模式下。
+备份时请先停止服务，或使用 `sqlite3 data/quillio.db ".backup 'backup.db'"`，因为 SQLite 运行在 WAL 模式下。
 
 开源，Apache-2.0 许可，无遥测。

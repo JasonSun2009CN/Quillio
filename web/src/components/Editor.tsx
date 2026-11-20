@@ -36,6 +36,7 @@ import {
   Italic,
   Link2,
   List,
+  ListChecks,
   ListOrdered,
   Loader2,
   Minus,
@@ -75,7 +76,10 @@ import { newBlock } from '../lib/markdown';
 import {
   CALLOUT_COLORS,
   cn,
+  copyText,
   escapeHtml,
+  mcqToHtml,
+  mcqToPlainText,
   stripHtml,
   uid,
 } from '../lib/utils';
@@ -84,6 +88,7 @@ import SlashMenu, { type SlashItem } from './SlashMenu';
 import EmojiPicker from './EmojiPicker';
 import PageIcon from './PageIcon';
 import Modal from './Modal';
+import McqBlock from './McqBlock';
 import { MenuItem, MenuSeparator } from './MenuItems';
 
 export interface EditorHandle {
@@ -183,6 +188,18 @@ function defaultPropsFor(type: BlockType, previous: BlockProps): BlockProps {
       return {
         columns: Math.max(2, Math.min(5, previous.columns || 2)),
         cells: previous.cells || [],
+      };
+    case 'mcq':
+      return {
+        stem: previous.stem || '',
+        options:
+          previous.options && previous.options.length
+            ? previous.options
+            : Array.from({ length: 4 }, () => ({ id: uid(), html: '' })),
+        answer: previous.answer || '',
+        firstPick: previous.firstPick || '',
+        note: previous.note || '',
+        showAnswer: previous.showAnswer === true,
       };
     case 'image':
       return previous;
@@ -588,10 +605,23 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         return;
       }
 
-      let html = options?.clear ? '' : current.html;
+      let sourceHtml = current.html;
+      if (current.type === 'mcq' && type !== 'mcq') {
+        sourceHtml = mcqToHtml(current);
+      } else if (type === 'mcq' && current.type === 'equation') {
+        sourceHtml = escapeHtml(current.props.tex || '');
+      } else if (type === 'mcq' && current.type === 'columns') {
+        sourceHtml = (current.props.cells || []).join('<br>');
+      }
+      let html = options?.clear ? '' : sourceHtml;
       if (type === 'code' && current.type !== 'code') {
         const el = editableRefs.current.get(blockId);
-        const text = el ? el.textContent || '' : stripHtml(current.html);
+        const text =
+          current.type === 'mcq'
+            ? stripHtml(sourceHtml)
+            : el
+              ? el.textContent || ''
+              : stripHtml(sourceHtml);
         html = codeHtmlFromText(text);
       }
       if (type === 'paragraph' && current.type === 'code') {
@@ -771,7 +801,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         deleteBlock(block.id);
         return;
       }
-      if (previous.type === 'page' || previous.type === 'image' || previous.type === 'divider' || previous.type === 'columns') {
+      if (previous.type === 'page' || previous.type === 'image' || previous.type === 'divider' || previous.type === 'columns' || previous.type === 'mcq') {
         return;
       }
       const mergedHtml = `${previous.html}${block.html}`;
@@ -796,6 +826,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       if (!nextBlock || !isEditableBlock(nextBlock)) return;
       if (nextBlock.type === 'code' || block.type === 'code') return;
       if (nextBlock.type === 'columns' || block.type === 'columns') return;
+      if (nextBlock.type === 'mcq' || block.type === 'mcq') return;
       const mergedHtml = `${block.html}${nextBlock.html}`;
       const next = blocksRef.current
         .map((item) => (item.id === block.id ? { ...item, html: mergedHtml } : item))
@@ -852,7 +883,9 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       if (type === 'page') {
         if (block.type === 'page') return;
         try {
-          const title = stripHtml(block.html).trim().slice(0, 500);
+          const title = stripHtml(block.type === 'mcq' ? mcqToHtml(block) : block.html)
+            .trim()
+            .slice(0, 500);
           const payload = await api.createPage({ parentId: pageId, title });
           await refreshPages();
           const pageBlock: Block = {
@@ -877,15 +910,21 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
 
       if (type === 'columns') {
         const existing = block.props.cells || [];
+        const source = block.type === 'mcq' ? mcqToHtml(block) : block.html;
         const cells = Array.from({ length: columns }, (_, index) =>
-          existing[index] ?? (index === 0 ? block.html : '')
+          existing[index] ?? (index === 0 ? source : '')
         );
         applyType(blockId, 'columns', { props: { columns, cells }, focus: false });
         return;
       }
 
       if (type === 'equation') {
-        const tex = block.type === 'equation' ? block.props.tex || '' : stripHtml(block.html);
+        const tex =
+          block.type === 'equation'
+            ? block.props.tex || ''
+            : block.type === 'mcq'
+              ? stripHtml(mcqToHtml(block))
+              : stripHtml(block.html);
         applyType(blockId, 'equation', { props: { tex }, focus: false });
         return;
       }
@@ -1189,6 +1228,15 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       group: 'Basic blocks',
       keywords: ['note', 'tip'],
       action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'callout', { clear: true }); } },
+    },
+    {
+      id: 'mcq',
+      label: 'MCQ question',
+      description: 'A single-choice question with options and notes.',
+      icon: <ListChecks size={18} />,
+      group: 'Basic blocks',
+      keywords: ['mcq', 'question', 'choice', 'quiz', 'multiple choice', '选择题', '题目'],
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'mcq', { clear: true }); } },
     },
     {
       id: 'divider',
@@ -1666,6 +1714,31 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     if (!row) return;
     const id = row.dataset.blockId;
     if (!id) return;
+    const block = blocksRef.current.find((item) => item.id === id);
+    if (block?.type === 'mcq') {
+      const fieldEl = element?.closest?.('[data-mcq-field]') as HTMLElement | null;
+      const field = fieldEl?.dataset.mcqField;
+      if (!fieldEl || !field) return;
+      const html = fieldEl.innerHTML;
+      if (field === 'question') {
+        updateBlock(id, { html });
+      } else if (field === 'stem') {
+        updateBlock(id, { props: { stem: html } });
+      } else if (field === 'note') {
+        updateBlock(id, { props: { note: html } });
+      } else if (field === 'option') {
+        const optionId = fieldEl.dataset.optionId;
+        if (!optionId) return;
+        updateBlock(id, {
+          props: {
+            options: (block.props.options || []).map((option) =>
+              option.id === optionId ? { ...option, html } : option
+            ),
+          },
+        });
+      }
+      return;
+    }
     const editable = editableRefs.current.get(id);
     if (editable) updateBlock(id, { html: editable.innerHTML });
   }, [updateBlock]);
@@ -2082,6 +2155,17 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         );
         break;
 
+      case 'mcq':
+        content = (
+          <McqBlock
+            block={block}
+            onChange={(patch) => updateBlock(block.id, patch)}
+            registerEditable={registerEditable}
+            toast={toast}
+          />
+        );
+        break;
+
       case 'synced':
         content = (
           <div className="block-synced">
@@ -2293,11 +2377,32 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
                   icon={<Code2 size={16} />}
                   label="Copy text"
                   onClick={() => {
-                    navigator.clipboard.writeText(stripHtml(block.html)).catch(() => {});
-                    setBlockMenu(null);
-                    toast('Copied to clipboard');
+                    const text =
+                      block.type === 'mcq' ? mcqToPlainText(block) : stripHtml(block.html);
+                    copyText(text).then((ok) => {
+                      setBlockMenu(null);
+                      toast(
+                        ok ? 'Copied to clipboard' : 'Could not copy.',
+                        ok ? 'default' : 'error'
+                      );
+                    });
                   }}
                 />
+                {block.type === 'mcq' && (
+                  <MenuItem
+                    icon={<ListChecks size={16} />}
+                    label="Copy with answer"
+                    onClick={() => {
+                      copyText(mcqToPlainText(block, { includeAnswer: true })).then((ok) => {
+                        setBlockMenu(null);
+                        toast(
+                          ok ? 'Copied to clipboard' : 'Could not copy.',
+                          ok ? 'default' : 'error'
+                        );
+                      });
+                    }}
+                  />
+                )}
                 <MenuItem
                   icon={<ArrowUp size={16} />}
                   label="Move up"
