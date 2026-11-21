@@ -1167,12 +1167,6 @@
   box-shadow: var(--shadow-modal);
 }
 
-.brand-n {
-  font-size: 32px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-
 .brand-spark {
   position: absolute;
   top: -6px;

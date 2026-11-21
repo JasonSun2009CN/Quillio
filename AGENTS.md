@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Quillio: a self-hosted, Notion-adjacent workspace (block editor, nested pages, databases, BYOK AI).
+Quillio: a self-hosted workspace (block editor, nested pages, databases, BYOK AI).
 Node 22+, ESM, npm. Three targets share one codebase: web client + Express/SQLite server,
 Electron desktop shell, and a standalone static marketing site.
 
@@ -56,6 +56,11 @@ npm run seed    # DESTRUCTIVE: wipes all tables, recreates the demo workspace
   0–8, and HTML is limited to inline tags (`b/strong/i/em/u/s/code/a/br/mark`). Adding a block
   type or prop requires touching `web/src/types.ts`, `server/util.js`
   (`ALLOWED_BLOCK_TYPES` + `sanitizeProps`), the editor, and `blocksToMarkdown` for export.
+- The `mcq` block keeps most of its content in props rather than `html`: `stem`, `question`
+  (actually `block.html`), `options[]` (2–8 entries with ids), `answer`, `firstPick`, `note`,
+  `showAnswer`. Props are sanitized with `cleanRichHtml` (images allowed), option/answer ids
+  are checked against the option list, and `blocksToMarkdown` + `blockSearchText` both special
+  case it. Keep `McqBlock.tsx`, `sanitizeProps`, and the export paths in sync.
 - Database property types have a second allowlist: `allowedPropType()` in `server/index.js`.
 - `sort_order` is REAL to allow fractional reordering; pages/props/rows are always read
   ordered by it.

@@ -27,7 +27,7 @@ import {
   setMeta,
 } from './db.js';
 import { blockSearchText, blocksToMarkdown, sanitizeBlocks, uid } from './util.js';
-import { seedDatabase } from './seed.js';
+import { migrateLegacySeedContent, seedDatabase } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -35,6 +35,7 @@ const PORT = Number(process.env.PORT) || 4000;
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 seedDatabase();
+migrateLegacySeedContent();
 
 if (process.env.QUILLIO_PASSWORD) {
   app.use((req, res, next) => {

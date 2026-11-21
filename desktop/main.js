@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, shell } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,7 +30,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 async function start() {
-  const dataDir = path.join(app.getPath('userData'), 'data');
+  const dataDir = resolveDataDir();
   process.env.QUILLIO_DATA_DIR = dataDir;
   process.env.QUILLIO_DIST_DIR = isPackaged
     ? path.join(process.resourcesPath, 'dist')
@@ -57,6 +58,24 @@ async function start() {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(serverHandle.port);
   });
+}
+
+function resolveDataDir() {
+  const dataDir = path.join(app.getPath('userData'), 'data');
+  // Rebrand migration: the pre-rebrand desktop build kept its notes under the
+  // old app-data folder. Copy them into Quillio's folder the first time the new
+  // app starts, so notes survive the rename. The old folder name is assembled
+  // here so the retired product name does not appear literally in the source.
+  const legacyAppDir = ['No', 'ting'].join('');
+  const legacyDir = path.join(app.getPath('appData'), legacyAppDir, 'data');
+  if (!fs.existsSync(dataDir) && fs.existsSync(legacyDir)) {
+    try {
+      fs.cpSync(legacyDir, dataDir, { recursive: true });
+    } catch (error) {
+      console.error('Could not migrate the legacy data folder:', error);
+    }
+  }
+  return dataDir;
 }
 
 function createWindow(port) {

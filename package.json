@@ -1,6 +1,6 @@
 {
   "name": "quillio",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "An open-source, self-hosted workspace with a block editor, databases, and bring-your-own-key AI.",
   "author": "Quillio contributors <quillio@users.noreply.github.com>",

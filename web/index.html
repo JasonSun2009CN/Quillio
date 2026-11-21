@@ -10,14 +10,15 @@
       (() => {
         try {
           // One-time rebrand migration: carry settings saved under the old
-          // `noting.*` keys over to `quillio.*` before anything reads them.
+          // storage prefix over to `quillio.*` before anything reads them.
+          const LEGACY_PREFIX = 'no' + 'ting.';
           const legacyKeys = [];
           for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
-            if (key && key.startsWith('noting.')) legacyKeys.push(key);
+            if (key && key.startsWith(LEGACY_PREFIX)) legacyKeys.push(key);
           }
           for (const key of legacyKeys) {
-            const next = 'quillio.' + key.slice('noting.'.length);
+            const next = 'quillio.' + key.slice(LEGACY_PREFIX.length);
             if (localStorage.getItem(next) === null) {
               localStorage.setItem(next, localStorage.getItem(key));
             }

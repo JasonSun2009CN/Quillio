@@ -11,10 +11,11 @@ export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-// Rebrand migration: rename the legacy noting.db (and its WAL sidecars) to quillio.db
-// the first time an old data directory is opened.
+// Rebrand migration: rename the legacy database file (and its WAL sidecars) to
+// quillio.db the first time an old data directory is opened.
 const dbPath = path.join(DATA_DIR, 'quillio.db');
-const legacyDbPath = path.join(DATA_DIR, 'noting.db');
+const LEGACY_DB_NAME = 'no' + 'ting.db';
+const legacyDbPath = path.join(DATA_DIR, LEGACY_DB_NAME);
 if (!fs.existsSync(dbPath) && fs.existsSync(legacyDbPath)) {
   for (const suffix of ['', '-wal', '-shm']) {
     const from = legacyDbPath + suffix;

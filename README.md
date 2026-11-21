@@ -12,6 +12,10 @@ file that you own.
   callouts, code blocks, equations, synced blocks, columns, dividers, images, and nested
   sub-pages. Markdown shortcuts (`## `, `- `, `[] `, `> `, ` ``` `), a slash menu,
   drag-to-reorder, and keyboard formatting.
+- **MCQ study blocks** — single-choice question cards with an optional stem, a rich-text
+  question that can hold images, two to eight options, a first-pick marker, a
+  show/hide-answer toggle, and a notes field for mistakes. They export to Markdown and
+  are covered by full-text search.
 - **Nested pages** — unlimited page trees, favorites, emoji icons, covers, and
   per-page typography.
 - **Folders** — group top-level pages into collapsible folders in the sidebar, then

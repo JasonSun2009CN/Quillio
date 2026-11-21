@@ -366,7 +366,18 @@ export default function Sidebar() {
       <aside className={cn('sidebar', !sidebarOpen && 'sidebar-collapsed')}>
         <div className="sidebar-header">
           <div className="workspace-button">
-            <span className="workspace-avatar">N</span>
+            <span className="workspace-avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" aria-hidden="true">
+                <defs>
+                  <mask id="workspace-quill-cut">
+                    <rect width="24" height="24" fill="#fff" />
+                    <path d="M6.6 17.4C10 13.2 14.4 9.6 19.1 7.3" stroke="#000" strokeWidth="1.5" strokeLinecap="round" />
+                    <path d="M10.6 15.4L9.2 17.6M13.6 12.4L12.2 14.6M16.3 9.7L14.9 11.9" stroke="#000" strokeWidth="1.2" strokeLinecap="round" />
+                  </mask>
+                </defs>
+                <path d="M19.5 3.5C12.5 4.8 7.2 9 5.4 15.4L3.5 20.5C7.7 18.4 13.9 15 17.4 10.6C19.8 7.6 21 5.4 19.5 3.5Z" fill="currentColor" mask="url(#workspace-quill-cut)" />
+              </svg>
+            </span>
             {editingWorkspace ? (
               <input
                 className="workspace-name-input"

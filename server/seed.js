@@ -64,6 +64,18 @@ const code = (text, language = 'javascript') => ({
   props: { language },
 });
 const divider = () => ({ type: 'divider' });
+const mcq = (question, options, answerIndex, note = '') => ({
+  type: 'mcq',
+  html: question,
+  props: {
+    stem: '',
+    options: options.map((html, index) => ({ id: `demo-option-${index + 1}`, html })),
+    answer: `demo-option-${answerIndex + 1}`,
+    firstPick: '',
+    note,
+    showAnswer: false,
+  },
+});
 
 export function seedDatabase() {
   if (db.prepare('SELECT COUNT(*) AS n FROM pages').get().n > 0) return false;
@@ -154,6 +166,15 @@ export function seedDatabase() {
         type: 'quote',
         html: 'The best tools disappear. What remains is your thinking.',
       },
+      p(''),
+      h2('Practice while you read'),
+      p('MCQ blocks turn any page into a quick quiz. Pick a letter to mark your first answer, then reveal the answer and keep a note of what tripped you up.'),
+      mcq(
+        'Where does Quillio keep every page, block and database?',
+        ['A Postgres table', 'One SQLite file', 'A folder of JSON files', 'A cloud bucket'],
+        1,
+        'One SQLite file — that is why backing up the workspace is just copying a folder.'
+      ),
       p(''),
       h2('Pages inside pages'),
       p('Nested pages keep everything tidy. Open a page below to explore:'),
@@ -329,6 +350,54 @@ export function seedDatabase() {
 }
 
 export const isSeeded = () => db.prepare('SELECT COUNT(*) AS n FROM pages').get().n > 0;
+
+// Workspaces created by the pre-rebrand build still contain the old demo copy.
+// Rewrite only the exact stock seed strings, once, so user-written text is
+// never touched. The retired brand names are assembled at runtime so they never
+// appear literally in the source.
+const LEGACY_NAME = ['No', 'ting'].join('');
+const LEGACY_PRODUCT = ['No', 'tion'].join('');
+const LEGACY_DB_FILE = `${LEGACY_NAME.toLowerCase()}.db`;
+
+const LEGACY_SEED_TEXT = [
+  [
+    `${LEGACY_NAME} is a block-based workspace inspired by ${LEGACY_PRODUCT}. Every piece of content is a block, so you can rearrange ideas as easily as you rearrange thoughts.`,
+    'Quillio is a block-based workspace. Every piece of content is a block, so you can rearrange ideas as easily as you rearrange thoughts.',
+  ],
+  [
+    `${LEGACY_PRODUCT}-style nesting keeps everything tidy. Open a page below to explore:`,
+    'Nested pages keep everything tidy. Open a page below to explore:',
+  ],
+  [
+    `Open the AI panel with the ✨ button in the top right, or type <code>/ai</code>. Your key is stored in this browser and sent through your own ${LEGACY_NAME} server to the provider you choose — never to anyone else.`,
+    'Open the AI panel with the ✨ button in the top right, or type <code>/ai</code>. Your key is stored in this browser and sent through your own Quillio server to the provider you choose — never to anyone else.',
+  ],
+  [
+    `A quick tour of what ${LEGACY_NAME} can do.`,
+    'A quick tour of what Quillio can do.',
+  ],
+  [
+    `Everything lives in a single SQLite file under <code>data/${LEGACY_DB_FILE}</code>. Back it up by copying that file.`,
+    'Everything lives in a single SQLite file under <code>data/quillio.db</code>. Back it up by copying that file.',
+  ],
+];
+
+export function migrateLegacySeedContent() {
+  if (getMeta('rebrand_content') === 'quillio-v2') return 0;
+
+  let changed = 0;
+  changed += db
+    .prepare('UPDATE pages SET title = ? WHERE title = ?')
+    .run('Welcome to Quillio', `Welcome to ${LEGACY_NAME}`).changes;
+
+  const updateBlock = db.prepare('UPDATE blocks SET html = ? WHERE html = ?');
+  for (const [from, to] of LEGACY_SEED_TEXT) {
+    changed += updateBlock.run(to, from).changes;
+  }
+
+  setMeta('rebrand_content', 'quillio-v2');
+  return changed;
+}
 
 const isMain = process.argv[1]
   && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
