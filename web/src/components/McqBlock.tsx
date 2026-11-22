@@ -11,7 +11,16 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { Check, Eye, EyeOff, Image as ImageIcon, Plus, X } from 'lucide-react';
+import {
+  Check,
+  CircleX,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  Plus,
+  StickyNote,
+  Trash2,
+} from 'lucide-react';
 import { api } from '../api';
 import type { Block, BlockProps } from '../types';
 import { sanitizePastedHtml, setCaret } from '../lib/editor';
@@ -51,6 +60,14 @@ export default function McqBlock({
   const props = block.props;
   const options = props.options || [];
   const showAnswer = props.showAnswer === true;
+  const noteHidden = props.noteHidden === true;
+  // New blocks store marks as arrays; fall back to the legacy single `answer`.
+  const correctIds = Array.isArray(props.correct)
+    ? props.correct
+    : props.answer
+      ? [props.answer]
+      : [];
+  const wrongIds = Array.isArray(props.wrong) ? props.wrong : [];
   const questionRef = useRef<HTMLDivElement>(null);
   const stemRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
@@ -115,7 +132,7 @@ export default function McqBlock({
     if (el && document.activeElement !== el && el.innerHTML !== (props.note || '')) {
       el.innerHTML = props.note || '';
     }
-  }, [block.id, props.note]);
+  }, [block.id, noteHidden, props.note]);
 
   useLayoutEffect(() => {
     for (const option of options) {
@@ -268,11 +285,25 @@ export default function McqBlock({
     [props.firstPick, updateProps]
   );
 
-  const setAnswer = useCallback(
-    (id: string) => {
-      updateProps({ answer: props.answer === id ? '' : id });
+  const markOption = useCallback(
+    (id: string, mark: 'correct' | 'wrong') => {
+      if (mark === 'correct') {
+        updateProps({
+          correct: correctIds.includes(id)
+            ? correctIds.filter((optionId) => optionId !== id)
+            : [...correctIds, id],
+          wrong: wrongIds.filter((optionId) => optionId !== id),
+        });
+        return;
+      }
+      updateProps({
+        wrong: wrongIds.includes(id)
+          ? wrongIds.filter((optionId) => optionId !== id)
+          : [...wrongIds, id],
+        correct: correctIds.filter((optionId) => optionId !== id),
+      });
     },
-    [props.answer, updateProps]
+    [correctIds, updateProps, wrongIds]
   );
 
   const addOption = useCallback(() => {
@@ -288,11 +319,12 @@ export default function McqBlock({
       optionRefs.current.delete(id);
       updateProps({
         options: options.filter((option) => option.id !== id),
-        answer: props.answer === id ? '' : props.answer,
+        correct: correctIds.filter((optionId) => optionId !== id),
+        wrong: wrongIds.filter((optionId) => optionId !== id),
         firstPick: props.firstPick === id ? '' : props.firstPick,
       });
     },
-    [options, props.answer, props.firstPick, updateProps]
+    [correctIds, options, props.firstPick, updateProps, wrongIds]
   );
 
   const fieldProps = (field: McqField, optionId?: string) => ({
@@ -331,6 +363,16 @@ export default function McqBlock({
           <span className="mcq-mode">Single choice</span>
         </div>
         <div className="mcq-actions">
+          <button
+            type="button"
+            className={cn('mcq-action', !noteHidden && 'active')}
+            aria-pressed={!noteHidden}
+            onClick={() => updateProps({ noteHidden: !noteHidden })}
+            title={noteHidden ? 'Show notes' : 'Hide notes'}
+          >
+            <StickyNote size={14} />
+            <span>{noteHidden ? 'Show notes' : 'Hide notes'}</span>
+          </button>
           <button
             type="button"
             className="mcq-action"
@@ -380,17 +422,19 @@ export default function McqBlock({
       <div className="mcq-options" role="radiogroup" aria-label="Options">
         {options.map((option, index) => {
           const letter = mcqOptionLetter(index);
-          const isAnswer = props.answer === option.id;
+          const isCorrect = correctIds.includes(option.id);
+          const isWrongMarked = wrongIds.includes(option.id);
           const isPicked = props.firstPick === option.id;
-          const isWrong = showAnswer && isPicked && !!props.answer && !isAnswer;
+          const isWrongPick = isPicked && correctIds.length > 0 && !isCorrect;
+          const isWrong = isWrongMarked || isWrongPick;
           return (
             <div
               key={option.id}
               className={cn(
                 'mcq-option',
                 isPicked && 'is-picked',
-                showAnswer && isAnswer && 'is-correct',
-                isWrong && 'is-wrong'
+                showAnswer && isCorrect && 'is-correct',
+                showAnswer && isWrong && 'is-wrong'
               )}
             >
               <button
@@ -413,15 +457,26 @@ export default function McqBlock({
               />
               <div className="mcq-option-actions">
                 {showAnswer && (
-                  <button
-                    type="button"
-                    className={cn('mcq-option-btn', 'mcq-correct-btn', isAnswer && 'active')}
-                    aria-pressed={isAnswer}
-                    title={isAnswer ? 'Clear correct answer' : 'Set as correct answer'}
-                    onClick={() => setAnswer(option.id)}
-                  >
-                    <Check size={14} />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className={cn('mcq-option-btn', 'mcq-correct-btn', isCorrect && 'active')}
+                      aria-pressed={isCorrect}
+                      title={isCorrect ? 'Clear correct mark' : 'Mark as correct'}
+                      onClick={() => markOption(option.id, 'correct')}
+                    >
+                      <Check size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className={cn('mcq-option-btn', 'mcq-wrong-btn', isWrongMarked && 'active')}
+                      aria-pressed={isWrongMarked}
+                      title={isWrongMarked ? 'Clear wrong mark' : 'Mark as wrong'}
+                      onClick={() => markOption(option.id, 'wrong')}
+                    >
+                      <CircleX size={14} />
+                    </button>
+                  </>
                 )}
                 {options.length > 2 && (
                   <button
@@ -430,7 +485,7 @@ export default function McqBlock({
                     title="Remove option"
                     onClick={() => removeOption(option.id)}
                   >
-                    <X size={14} />
+                    <Trash2 size={14} />
                   </button>
                 )}
               </div>
@@ -450,19 +505,24 @@ export default function McqBlock({
           Add option
         </button>
         {options.length >= 8 && <span className="mcq-limit">Up to 8 options</span>}
-        {!props.answer && !props.firstPick && (
+        {showAnswer && !correctIds.length && !wrongIds.length && (
+          <span className="mcq-hint">Use ✓ / ✗ to mark correct and wrong options</span>
+        )}
+        {!props.firstPick && (
           <span className="mcq-hint">Click a letter to mark your first pick</span>
         )}
       </div>
 
-      <div className="mcq-note">
-        <span className="mcq-field-label">Notes</span>
-        <div
-          ref={noteRef}
-          {...fieldProps('note')}
-          data-placeholder="Mistake notes, key ideas, how to solve…"
-        />
-      </div>
+      {!noteHidden && (
+        <div className="mcq-note">
+          <span className="mcq-field-label">Notes</span>
+          <div
+            ref={noteRef}
+            {...fieldProps('note')}
+            data-placeholder="Mistake notes, key ideas, how to solve…"
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -78,10 +78,24 @@ export function mcqToPlainText(
     lines.push(`${mcqOptionLetter(index)}. ${stripHtml(option.html || '')}`);
   });
   if (options.includeAnswer) {
-    const answerIndex = items.findIndex((option) => option.id === props.answer);
+    const correctIds = new Set(
+      Array.isArray(props.correct) ? props.correct : props.answer ? [props.answer] : []
+    );
+    const wrongIds = new Set(props.wrong || []);
+    const correctIndices = items
+      .map((option, index) => (correctIds.has(option.id) ? index : -1))
+      .filter((index) => index >= 0);
+    const wrongIndices = items
+      .map((option, index) => (wrongIds.has(option.id) ? index : -1))
+      .filter((index) => index >= 0);
     const firstIndex = items.findIndex((option) => option.id === props.firstPick);
-    if (answerIndex >= 0) lines.push(`Answer: ${mcqOptionLetter(answerIndex)}`);
-    if (firstIndex >= 0 && firstIndex !== answerIndex) {
+    if (correctIndices.length) {
+      lines.push(`Answer: ${correctIndices.map((index) => mcqOptionLetter(index)).join(', ')}`);
+    }
+    if (wrongIndices.length) {
+      lines.push(`Wrong: ${wrongIndices.map((index) => mcqOptionLetter(index)).join(', ')}`);
+    }
+    if (firstIndex >= 0 && !correctIndices.includes(firstIndex)) {
       lines.push(`First pick: ${mcqOptionLetter(firstIndex)}`);
     }
     const note = stripHtml(props.note || '');

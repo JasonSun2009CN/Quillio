@@ -158,11 +158,31 @@ function sanitizeProps(type, props) {
     while (options.length < 2) options.push({ id: uid(), html: '' });
     out.options = options;
     const optionIds = new Set(options.map((option) => option.id));
-    const answer = str(props.answer, 64);
     const firstPick = str(props.firstPick, 64);
-    out.answer = answer && optionIds.has(answer) ? answer : '';
+    const correct = [];
+    const wrong = [];
+    for (const raw of Array.isArray(props.correct) ? props.correct : []) {
+      const id = str(raw, 64);
+      if (id && optionIds.has(id) && !correct.includes(id)) correct.push(id);
+    }
+    // Older blocks stored one correct answer in `answer`; fold it into `correct`.
+    // Only do this when the block has no `correct` field at all, so clearing every
+    // mark in the editor is not undone on the next save.
+    const legacyAnswer = str(props.answer, 64);
+    if (!Array.isArray(props.correct) && legacyAnswer && optionIds.has(legacyAnswer)) {
+      correct.push(legacyAnswer);
+    }
+    for (const raw of Array.isArray(props.wrong) ? props.wrong : []) {
+      const id = str(raw, 64);
+      if (id && optionIds.has(id) && !correct.includes(id) && !wrong.includes(id)) {
+        wrong.push(id);
+      }
+    }
+    out.correct = correct;
+    out.wrong = wrong;
     out.firstPick = firstPick && optionIds.has(firstPick) ? firstPick : '';
     out.showAnswer = props.showAnswer === true;
+    out.noteHidden = props.noteHidden === true;
   }
   return out;
 }
@@ -335,13 +355,35 @@ export function blocksToMarkdown(page, blocks, database) {
         options.forEach((option, index) => {
           lines.push(`- ${mcqOptionLetter(index)}. ${htmlToMarkdown(option.html || '')}`);
         });
+        const correctIds = new Set(
+          Array.isArray(props.correct)
+            ? props.correct
+            : props.answer
+              ? [props.answer]
+              : []
+        );
+        const wrongIds = new Set(Array.isArray(props.wrong) ? props.wrong : []);
         const answerIndex = options.findIndex((option) => option.id === props.answer);
         const firstIndex = options.findIndex((option) => option.id === props.firstPick);
-        if (answerIndex >= 0) {
+        const correctIndices = options
+          .map((option, index) => (correctIds.has(option.id) ? index : -1))
+          .filter((index) => index >= 0);
+        const wrongIndices = options
+          .map((option, index) => (wrongIds.has(option.id) ? index : -1))
+          .filter((index) => index >= 0);
+        if (correctIndices.length) {
+          lines.push('');
+          lines.push(
+            `**Answer: ${correctIndices.map((index) => mcqOptionLetter(index)).join(', ')}**`
+          );
+        } else if (answerIndex >= 0) {
           lines.push('');
           lines.push(`**Answer: ${mcqOptionLetter(answerIndex)}**`);
         }
-        if (firstIndex >= 0 && firstIndex !== answerIndex) {
+        if (wrongIndices.length) {
+          lines.push(`Wrong: ${wrongIndices.map((index) => mcqOptionLetter(index)).join(', ')}`);
+        }
+        if (firstIndex >= 0 && !correctIndices.includes(firstIndex) && firstIndex !== answerIndex) {
           lines.push(`First pick: ${mcqOptionLetter(firstIndex)}`);
         }
         const note = htmlToMarkdown(props.note || '');

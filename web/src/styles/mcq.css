@@ -110,7 +110,7 @@
 
 .mcq-stem-text {
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .mcq-question-text {
@@ -222,13 +222,6 @@
   align-items: center;
   gap: 2px;
   padding-top: 3px;
-  opacity: 0;
-  transition: opacity 0.12s ease;
-}
-
-.mcq-option:hover .mcq-option-actions,
-.mcq-option:focus-within .mcq-option-actions {
-  opacity: 1;
 }
 
 .mcq-option-btn {
@@ -254,8 +247,34 @@
   color: var(--success);
 }
 
+.mcq-wrong-btn:hover {
+  color: var(--danger);
+}
+
+.mcq-wrong-btn.active {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.mcq-remove-btn {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.mcq-option:hover .mcq-remove-btn,
+.mcq-option:focus-within .mcq-remove-btn {
+  opacity: 1;
+}
+
 .mcq-remove-btn:hover {
   color: var(--danger);
+}
+
+/* Touch devices have no hover, so keep the remove action visible. */
+@media (hover: none), (pointer: coarse) {
+  .mcq-remove-btn {
+    opacity: 1;
+  }
 }
 
 .mcq-options-footer {
@@ -305,14 +324,8 @@
 
 .mcq-note-text {
   color: var(--text-secondary);
-  font-size: 14px;
-}
-
-/* Touch devices have no hover, so keep the option actions visible. */
-@media (hover: none), (pointer: coarse) {
-  .mcq-option-actions {
-    opacity: 1;
-  }
+  font-size: 18px;
+  line-height: 1.6;
 }
 
 @media (max-width: 720px) {

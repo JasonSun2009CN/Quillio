@@ -70,10 +70,12 @@ const mcq = (question, options, answerIndex, note = '') => ({
   props: {
     stem: '',
     options: options.map((html, index) => ({ id: `demo-option-${index + 1}`, html })),
-    answer: `demo-option-${answerIndex + 1}`,
+    correct: [`demo-option-${answerIndex + 1}`],
+    wrong: [],
     firstPick: '',
     note,
     showAnswer: false,
+    noteHidden: false,
   },
 });
 
@@ -168,7 +170,7 @@ export function seedDatabase() {
       },
       p(''),
       h2('Practice while you read'),
-      p('MCQ blocks turn any page into a quick quiz. Pick a letter to mark your first answer, then reveal the answer and keep a note of what tripped you up.'),
+      p('MCQ blocks turn any page into a quick quiz. Mark options correct or wrong, pick a letter as your first answer, then hide the hints to test yourself and keep a note of what tripped you up.'),
       mcq(
         'Where does Quillio keep every page, block and database?',
         ['A Postgres table', 'One SQLite file', 'A folder of JSON files', 'A cloud bucket'],

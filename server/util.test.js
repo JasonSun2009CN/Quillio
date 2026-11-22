@@ -171,8 +171,11 @@ test('sanitizeBlocks keeps MCQ rich text, images, and valid option references', 
           { id: 'b', html: 'duplicate id' },
         ],
         answer: 'a',
+        correct: ['a', 'missing'],
+        wrong: ['b', 'a'],
         firstPick: 'missing',
         showAnswer: true,
+        noteHidden: true,
       },
     },
   ]);
@@ -187,9 +190,73 @@ test('sanitizeBlocks keeps MCQ rich text, images, and valid option references', 
   assert.equal(block.props.options.length, 3);
   assert.equal(block.props.options[0].html, '<b>A</b><img src="/uploads/a.png" />');
   assert.notEqual(block.props.options[1].id, block.props.options[2].id);
-  assert.equal(block.props.answer, 'a');
+  assert.deepEqual(block.props.correct, ['a']);
+  assert.deepEqual(block.props.wrong, ['b']);
   assert.equal(block.props.firstPick, '');
   assert.equal(block.props.showAnswer, true);
+  assert.equal(block.props.noteHidden, true);
+});
+
+test('sanitizeBlocks folds the legacy MCQ answer into correct', () => {
+  const [block] = sanitizeBlocks([
+    {
+      id: 'mcq',
+      type: 'mcq',
+      html: 'Q',
+      props: {
+        options: [
+          { id: 'a', html: 'A' },
+          { id: 'b', html: 'B' },
+        ],
+        answer: 'b',
+      },
+    },
+  ]);
+  assert.deepEqual(block.props.correct, ['b']);
+  assert.deepEqual(block.props.wrong, []);
+  assert.equal(block.props.answer, undefined);
+  assert.equal(block.props.noteHidden, false);
+});
+
+test('sanitizeBlocks does not resurrect a legacy answer after all marks are cleared', () => {
+  const [block] = sanitizeBlocks([
+    {
+      id: 'mcq',
+      type: 'mcq',
+      html: 'Q',
+      props: {
+        options: [
+          { id: 'a', html: 'A' },
+          { id: 'b', html: 'B' },
+        ],
+        answer: 'a',
+        correct: [],
+        wrong: [],
+      },
+    },
+  ]);
+  assert.deepEqual(block.props.correct, []);
+  assert.deepEqual(block.props.wrong, []);
+});
+
+test('sanitizeBlocks keeps multiple correct and wrong MCQ marks', () => {  const [block] = sanitizeBlocks([
+    {
+      id: 'mcq',
+      type: 'mcq',
+      html: 'Q',
+      props: {
+        options: [
+          { id: 'a', html: 'A' },
+          { id: 'b', html: 'B' },
+          { id: 'c', html: 'C' },
+        ],
+        correct: ['a', 'c', 'c'],
+        wrong: ['b'],
+      },
+    },
+  ]);
+  assert.deepEqual(block.props.correct, ['a', 'c']);
+  assert.deepEqual(block.props.wrong, ['b']);
 });
 
 test('sanitizeBlocks pads MCQ blocks to at least two options', () => {
@@ -207,7 +274,7 @@ test('cleanRichHtml drops images without a usable source', () => {
   );
 });
 
-test('blocksToMarkdown renders MCQ stems, options, answer, first pick, and notes', () => {
+test('blocksToMarkdown renders MCQ stems, options, answers, wrong marks, first pick, and notes', () => {
   const markdown = blocksToMarkdown(
     { title: 'Quiz', type: 'page' },
     [
@@ -221,7 +288,8 @@ test('blocksToMarkdown renders MCQ stems, options, answer, first pick, and notes
             { id: 'b', html: '4' },
             { id: 'c', html: '5' },
           ],
-          answer: 'b',
+          correct: ['b', 'c'],
+          wrong: ['a'],
           firstPick: 'a',
           note: 'Count on your fingers.',
         },
@@ -233,7 +301,8 @@ test('blocksToMarkdown renders MCQ stems, options, answer, first pick, and notes
   assert.match(markdown, /^- A\. 3$/m);
   assert.match(markdown, /^- B\. 4$/m);
   assert.match(markdown, /^- C\. 5$/m);
-  assert.match(markdown, /\*\*Answer: B\*\*/);
+  assert.match(markdown, /\*\*Answer: B, C\*\*/);
+  assert.match(markdown, /^Wrong: A$/m);
   assert.match(markdown, /^First pick: A$/m);
   assert.match(markdown, /^> Notes: Count on your fingers\.$/m);
 });

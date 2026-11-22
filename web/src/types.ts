@@ -76,10 +76,14 @@ export interface BlockProps {
   // MCQ block
   stem?: string;
   options?: McqOption[];
+  /** @deprecated Legacy single-answer field; new blocks use `correct`. */
   answer?: string;
+  correct?: string[];
+  wrong?: string[];
   firstPick?: string;
   note?: string;
   showAnswer?: boolean;
+  noteHidden?: boolean;
 }
 
 export interface Block {

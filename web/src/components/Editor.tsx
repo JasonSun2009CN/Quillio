@@ -196,10 +196,12 @@ function defaultPropsFor(type: BlockType, previous: BlockProps): BlockProps {
           previous.options && previous.options.length
             ? previous.options
             : Array.from({ length: 4 }, () => ({ id: uid(), html: '' })),
-        answer: previous.answer || '',
+        correct: previous.correct || (previous.answer ? [previous.answer] : []),
+        wrong: previous.wrong || [],
         firstPick: previous.firstPick || '',
         note: previous.note || '',
         showAnswer: previous.showAnswer === true,
+        noteHidden: previous.noteHidden === true,
       };
     case 'image':
       return previous;
