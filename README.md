@@ -15,9 +15,11 @@ file that you own.
 - **MCQ study blocks** — single-choice question cards with an optional stem, a rich-text
   question that can hold images, two to eight options, independent correct/wrong marks, a
   first-pick marker, a show/hide-hints toggle, and a notes field (also collapsible) for
-  mistakes. They export to Markdown and are covered by full-text search.
+  mistakes. They export to Markdown or a print-ready PDF, where answers and notes can follow
+  each question's state or be shown/hidden for every question, and are covered by full-text
+  search.
 - **Nested pages** — unlimited page trees, favorites, emoji icons, covers, and
-  per-page typography.
+  per-page typography and zoom.
 - **Folders** — group top-level pages into collapsible folders in the sidebar, then
   move pages in or out from the page menu.
 - **Databases** — table and board views, custom properties (text, number, select,

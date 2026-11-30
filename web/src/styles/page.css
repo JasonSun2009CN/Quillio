@@ -194,6 +194,82 @@
   color: var(--text-secondary);
 }
 
+/* ---------- Page zoom ---------- */
+
+.page-zoom {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-translucent);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: saturate(180%) blur(10px);
+  -webkit-backdrop-filter: saturate(180%) blur(10px);
+  color: var(--text-secondary);
+  user-select: none;
+  transition: right 0.18s ease;
+}
+
+.page-zoom-beside-ai {
+  right: 398px;
+}
+
+.page-zoom-icon {
+  margin: 0 3px 0 2px;
+  color: var(--text-tertiary);
+}
+
+.page-zoom-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.page-zoom-btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.page-zoom-btn:disabled {
+  opacity: 0.34;
+}
+
+.page-zoom-value {
+  min-width: 46px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-zoom-value:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.page-zoom-value.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 /* ---------- Topbar ---------- */
 
 .page-topbar {

@@ -37,6 +37,8 @@ export interface PageSettings {
   smallText?: boolean;
   fullWidth?: boolean;
   font?: 'default' | 'serif' | 'mono';
+  /** Page zoom applied to the title, icon, and block content. */
+  zoom?: number;
 }
 
 export interface Page {

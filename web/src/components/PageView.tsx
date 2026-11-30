@@ -12,6 +12,7 @@ import {
   PanelLeft,
   PanelLeftClose,
   Plus,
+  Printer,
   Smile,
   Sparkles,
   Star,
@@ -40,6 +41,8 @@ import Modal from './Modal';
 import { MenuItem, MenuLabel, MenuSeparator } from './MenuItems';
 import DatabaseView from './DatabaseView';
 import AIPanel from './AIPanel';
+import PdfExportModal from './PdfExportModal';
+import PageZoom, { clampZoom } from './PageZoom';
 
 interface PageViewProps {
   pageId: string;
@@ -75,6 +78,7 @@ export default function PageView({ pageId }: PageViewProps) {
   const [coverUrl, setCoverUrl] = useState('');
   const [coverError, setCoverError] = useState('');
   const [coverBusy, setCoverBusy] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
 
   const editorRef = useRef<EditorHandle>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -145,7 +149,7 @@ export default function PageView({ pageId }: PageViewProps) {
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
-  }, [title, loading, livePage?.settings.fullWidth, livePage?.settings.font]);
+  }, [title, loading, livePage?.settings.fullWidth, livePage?.settings.font, livePage?.settings.zoom]);
 
   useEffect(() => {
     if (!payload) return;
@@ -254,6 +258,7 @@ export default function PageView({ pageId }: PageViewProps) {
 
   const ancestors = pageAncestors(pages, pageId).slice(0, -1);
   const settings = livePage.settings || {};
+  const zoom = clampZoom(typeof settings.zoom === 'number' ? settings.zoom : 1);
   const fontClass = PAGE_FONTS.find((font) => font.id === settings.font)?.className || '';
   const contextText =
     livePage.type === 'database' && database
@@ -284,6 +289,7 @@ export default function PageView({ pageId }: PageViewProps) {
             fontClass,
             !livePage.cover && 'no-cover'
           )}
+          style={{ zoom }}
         >
           <div className={cn('page-icon-row', !livePage.icon && 'is-empty')}>
             <button
@@ -321,7 +327,12 @@ export default function PageView({ pageId }: PageViewProps) {
           />
 
           {livePage.type === 'database' && database ? (
-            <DatabaseView key={livePage.id} page={livePage} database={database} />
+            <DatabaseView
+              key={livePage.id}
+              page={livePage}
+              database={database}
+              onChange={setDatabase}
+            />
           ) : (
             <Editor
               key={livePage.id}
@@ -396,6 +407,12 @@ export default function PageView({ pageId }: PageViewProps) {
           </button>
         </div>
       </div>
+
+      <PageZoom
+        zoom={zoom}
+        onChange={(next) => updateSettings({ zoom: next })}
+        besideAI={aiOpen}
+      />
 
       {aiOpen && (
         <AIPanel
@@ -478,6 +495,14 @@ export default function PageView({ pageId }: PageViewProps) {
             setMenuAnchor(null);
           }}
         />
+        <MenuItem
+          icon={<Printer size={16} />}
+          label="Export as PDF"
+          onClick={() => {
+            setMenuAnchor(null);
+            setPdfOpen(true);
+          }}
+        />
         <MenuSeparator />
         <MenuLabel>Typography</MenuLabel>
         <MenuItem
@@ -513,6 +538,15 @@ export default function PageView({ pageId }: PageViewProps) {
           <Loader2 size={12} /> Changes save automatically
         </div>
       </Popover>
+
+      <PdfExportModal
+        open={pdfOpen}
+        onClose={() => setPdfOpen(false)}
+        page={livePage}
+        blocks={blocks}
+        database={database}
+        pages={pages}
+      />
 
       <Modal
         open={coverOpen}

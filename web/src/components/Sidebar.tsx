@@ -14,6 +14,7 @@ import {
   Moon,
   PanelLeftClose,
   Plus,
+  Printer,
   Search,
   Settings,
   Sparkles,
@@ -22,7 +23,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../context';
-import type { Folder as FolderType, Page } from '../types';
+import type { Folder as FolderType, Page, PagePayload } from '../types';
 import { api } from '../api';
 import {
   cn,
@@ -35,6 +36,7 @@ import {
 import PageIcon from './PageIcon';
 import Popover from './Popover';
 import { MenuItem, MenuLabel, MenuSeparator } from './MenuItems';
+import PdfExportModal from './PdfExportModal';
 
 function loadExpanded(): Set<string> {
   try {
@@ -94,6 +96,7 @@ export default function Sidebar() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [pageMenu, setPageMenu] = useState<{ page: Page; anchor: HTMLElement } | null>(null);
+  const [pdfTarget, setPdfTarget] = useState<PagePayload | null>(null);
   const [workspaceMenu, setWorkspaceMenu] = useState<HTMLElement | null>(null);
   const [sectionMenu, setSectionMenu] = useState<HTMLElement | null>(null);
   const [editingWorkspace, setEditingWorkspace] = useState(false);
@@ -271,6 +274,15 @@ export default function Sidebar() {
 
   const exportPage = (page: Page) => {
     window.location.href = api.exportUrl(page.id);
+  };
+
+  const exportPageAsPdf = async (page: Page) => {
+    try {
+      const data = await api.getPage(page.id);
+      setPdfTarget(data);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not load the page.', 'error');
+    }
   };
 
   const renderPage = (page: Page, level: number): React.ReactNode => {
@@ -831,6 +843,15 @@ export default function Sidebar() {
                 setPageMenu(null);
               }}
             />
+            <MenuItem
+              icon={<Printer size={16} />}
+              label="Export as PDF"
+              onClick={() => {
+                const page = pageMenu.page;
+                setPageMenu(null);
+                void exportPageAsPdf(page);
+              }}
+            />
             <MenuSeparator />
             <MenuItem
               icon={<FileText size={16} />}
@@ -882,6 +903,15 @@ export default function Sidebar() {
           </>
         )}
       </Popover>
+
+      <PdfExportModal
+        open={!!pdfTarget}
+        onClose={() => setPdfTarget(null)}
+        page={pdfTarget?.page || null}
+        blocks={pdfTarget?.blocks || []}
+        database={pdfTarget?.database}
+        pages={pages}
+      />
     </>
   );
 }

@@ -38,6 +38,7 @@ import { MenuItem, MenuLabel, MenuSeparator } from './MenuItems';
 interface DatabaseViewProps {
   page: Page;
   database: Database;
+  onChange?: (database: Database) => void;
 }
 
 type ViewMode = 'table' | 'board';
@@ -67,7 +68,7 @@ function Chip({ name, color }: { name: string; color: string }) {
   return <span className={`db-chip db-chip-${color}`}>{name}</span>;
 }
 
-export default function DatabaseView({ page, database }: DatabaseViewProps) {
+export default function DatabaseView({ page, database, onChange }: DatabaseViewProps) {
   const { toast, confirm } = useApp();
 
   const [properties, setProperties] = useState<DbProp[]>(database.props);
@@ -117,6 +118,10 @@ export default function DatabaseView({ page, database }: DatabaseViewProps) {
       queue.clear();
     };
   }, []);
+
+  useEffect(() => {
+    onChange?.({ props: properties, rows });
+  }, [onChange, properties, rows]);
 
   useEffect(() => {
     if (!focusRowId) return;

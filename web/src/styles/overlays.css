@@ -1189,3 +1189,106 @@ mark {
     transform: translateY(0) scale(1);
   }
 }
+
+/* ---------- PDF export ---------- */
+
+.pdf-export-modal h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pdf-export-intro {
+  margin: 0 0 20px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.pdf-export-section {
+  margin-bottom: 4px;
+}
+
+.pdf-export-label {
+  margin-bottom: 8px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pdf-export-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.pdf-export-choice + .pdf-export-choice {
+  margin-top: 8px;
+}
+
+.pdf-export-choice:hover {
+  background: var(--hover);
+}
+
+.pdf-export-choice.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pdf-export-choice input {
+  flex: 0 0 auto;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+
+.pdf-export-choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pdf-export-choice-text strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pdf-export-choice-text span {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.pdf-export-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+
+.pdf-export-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pdf-export-switch input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}

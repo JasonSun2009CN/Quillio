@@ -77,6 +77,13 @@ npm run seed    # DESTRUCTIVE: wipes all tables, recreates the demo workspace
 - `data/` holds the SQLite DB and uploads; it is gitignored and present locally — never commit
   it. Copying `quillio.db` while running can miss WAL writes.
 - Uploads accept images only, max 12 MB, stored in `data/uploads` and served at `/uploads`.
+- PDF export is dependency-free: `web/src/lib/print.ts` builds a temporary
+  `#quillio-print-root`, hides the app with print CSS, and calls `window.print()` so the
+  user saves through the system dialog. Keep rich HTML sanitized and preserve the MCQ
+  answer/note visibility rules there.
+- Page zoom is stored per page in `page.settings.zoom` (50–200%, clamped in
+  `web/src/components/PageZoom.tsx`) and applied as CSS `zoom` on `.page-content`, so it
+  scales the title, icon, and blocks without affecting the sidebar or topbar.
 - CI: `.github/workflows/desktop.yml` runs tests, build, and electron-builder on `v*` tags or
   manual dispatch; `.github/workflows/pages.yml` deploys `site/` on pushes to `main` that touch
   it. Commit messages use conventional prefixes (`feat:`, `fix:`, `ci:`).

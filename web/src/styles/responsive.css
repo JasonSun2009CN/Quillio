@@ -13,6 +13,10 @@
     padding-right: 64px;
   }
 
+  .page-zoom-beside-ai {
+    right: 358px;
+  }
+
   .settings-body {
     padding: 28px 28px 32px;
   }
@@ -131,6 +135,19 @@
     flex-basis: auto;
     height: 100vh;
     box-shadow: -12px 0 40px rgba(15, 15, 15, 0.25);
+  }
+
+  .page-zoom {
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .page-zoom-icon {
+    display: none;
+  }
+
+  .page-zoom-beside-ai {
+    display: none;
   }
 
   .mobile-sidebar-button {
