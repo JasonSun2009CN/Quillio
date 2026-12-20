@@ -1,3 +1,4 @@
+import { SaveQueue, type SaveState } from '../lib/autosave';
 import {
   Fragment,
   forwardRef,
@@ -100,6 +101,7 @@ export interface EditorHandle {
 
 interface EditorProps {
   pageId: string;
+  revision: string;
   initialBlocks: Block[];
   onChange: (blocks: Block[]) => void;
 }
@@ -161,7 +163,7 @@ function EditableBlock({
   );
 }
 
-type SaveState = 'saved' | 'saving' | 'dirty';
+
 
 function defaultPropsFor(type: BlockType, previous: BlockProps): BlockProps {
   switch (type) {
@@ -235,6 +237,20 @@ function groupEnd(blocks: Block[], start: number) {
   return end;
 }
 
+function adjacentSiblingIndex(blocks: Block[], index: number, direction: -1 | 1) {
+  const block = blocks[index];
+  if (!block) return -1;
+  if (direction === 1) {
+    const next = groupEnd(blocks, index);
+    return next < blocks.length && blocks[next].indent === block.indent ? next : -1;
+  }
+  for (let previous = index - 1; previous >= 0; previous -= 1) {
+    if (blocks[previous].indent < block.indent) return -1;
+    if (blocks[previous].indent === block.indent) return previous;
+  }
+  return -1;
+}
+
 /** Caret range under a viewport point; Blink/WebKit and Firefox expose different APIs. */
 function caretRangeAtPoint(x: number, y: number): Range | null {
   const doc = document as Document & {
@@ -256,6 +272,112 @@ function blockRowAt(node: Node | null, root: HTMLElement): HTMLElement | null {
   const element = node instanceof Element ? node : node?.parentElement ?? null;
   const row = element?.closest('.block-row');
   return row instanceof HTMLElement && root.contains(row) ? row : null;
+}
+
+function setSelectionBetween(anchorNode: Node, anchorOffset: number, focus: Range) {
+  const selection = window.getSelection();
+  if (!selection) return;
+  const focusNode = focus.startContainer;
+  const focusOffset = focus.startOffset;
+  if (typeof selection.setBaseAndExtent === 'function') {
+    selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+    return;
+  }
+
+  const anchor = document.createRange();
+  anchor.setStart(anchorNode, anchorOffset);
+  anchor.collapse(true);
+  const focusPoint = focus.cloneRange();
+  focusPoint.collapse(true);
+  const range = document.createRange();
+  if (anchor.compareBoundaryPoints(Range.START_TO_START, focusPoint) <= 0) {
+    range.setStart(anchorNode, anchorOffset);
+    range.setEnd(focusNode, focusOffset);
+  } else {
+    range.setStart(focusNode, focusOffset);
+    range.setEnd(anchorNode, anchorOffset);
+  }
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function editableAt(node: Node | null, root: HTMLElement): HTMLElement | null {
+  const element = node instanceof Element ? node : node?.parentElement ?? null;
+  const editable = element?.closest('.block-editable');
+  return editable instanceof HTMLElement && root.contains(editable) ? editable : null;
+}
+
+function htmlAtRangeBoundary(
+  editable: HTMLElement,
+  node: Node,
+  offset: number,
+  side: 'before' | 'after'
+) {
+  const range = document.createRange();
+  range.selectNodeContents(editable);
+  if (side === 'before') range.setEnd(node, offset);
+  else range.setStart(node, offset);
+  const wrapper = document.createElement('div');
+  wrapper.append(range.cloneContents());
+  return wrapper.innerHTML;
+}
+
+function htmlForEditable(block: Block, editable: HTMLElement) {
+  if (block.type === 'mcq') {
+    switch (editable.dataset.mcqField) {
+      case 'question':
+        return block.html;
+      case 'stem':
+        return block.props.stem || '';
+      case 'note':
+        return block.props.note || '';
+      case 'option': {
+        const option = block.props.options?.find((item) => item.id === editable.dataset.optionId);
+        return option?.html || '';
+      }
+      default:
+        return '';
+    }
+  }
+  if (block.type === 'columns') {
+    const index = Number(editable.dataset.columnIndex);
+    return block.props.cells?.[index] || '';
+  }
+  return block.html;
+}
+
+function blockWithEditableHtml(block: Block, editable: HTMLElement, html: string): Block {
+  if (block.type === 'mcq') {
+    switch (editable.dataset.mcqField) {
+      case 'question':
+        return { ...block, html };
+      case 'stem':
+        return { ...block, props: { ...block.props, stem: html } };
+      case 'note':
+        return { ...block, props: { ...block.props, note: html } };
+      case 'option':
+        return {
+          ...block,
+          props: {
+            ...block.props,
+            options: (block.props.options || []).map((option) =>
+              option.id === editable.dataset.optionId ? { ...option, html } : option
+            ),
+          },
+        };
+      default:
+        return block;
+    }
+  }
+  if (block.type === 'columns') {
+    const index = Number(editable.dataset.columnIndex);
+    const count = Math.max(2, Math.min(5, block.props.columns || 2));
+    const cells = Array.from({ length: count }, (_, cellIndex) => block.props.cells?.[cellIndex] || '');
+    if (!Number.isInteger(index) || index < 0 || index >= cells.length) return block;
+    cells[index] = html;
+    return { ...block, props: { ...block.props, cells } };
+  }
+  return { ...block, html };
 }
 
 function EquationBlock({
@@ -353,6 +475,7 @@ function ColumnsBlock({
           contentEditable
           suppressContentEditableWarning
           spellCheck
+          data-column-index={index}
           data-placeholder={`Column ${index + 1}`}
           onInput={(event) => {
             const next = Array.from({ length: count }, (_, cellIndex) =>
@@ -377,7 +500,7 @@ function ColumnsBlock({
 }
 
 const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
-  { pageId, initialBlocks, onChange },
+  { pageId, initialBlocks, onChange, revision },
   ref
 ) {
   const {
@@ -418,14 +541,17 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   const blocksRef = useRef(blocks);
   const containerRef = useRef<HTMLDivElement>(null);
   const editableRefs = useRef(new Map<string, HTMLDivElement>());
-  const saveTimer = useRef<number | null>(null);
-  const dirtyRef = useRef(false);
-  const savedFlash = useRef<number | null>(null);
-  const saveVersion = useRef(0);
+  const [writer] = useState(() => new SaveQueue(pageId, revision, (state, error) => {
+    setSaveState(state);
+    if (error) toast(error, 'error');
+  }));
+  useEffect(() => writer.attach(), [writer]);
   const onChangeRef = useRef(onChange);
   const lastSelectedRange = useRef<Range | null>(null);
   const dragSelect = useRef<{
-    anchorRow: HTMLElement | null;
+    anchorEditable: HTMLElement;
+    anchorNode: Node;
+    anchorOffset: number;
     extending: boolean;
   } | null>(null);
   const editLocked = useRef(false);
@@ -438,73 +564,14 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     onChangeRef.current(blocks);
   }, [blocks]);
 
-  const performSave = useCallback(
-    async (snapshot: Block[]) => {
-      const version = ++saveVersion.current;
-      setSaveState('saving');
-      try {
-        await api.saveBlocks(pageId, snapshot);
-        if (version === saveVersion.current) {
-          if (dirtyRef.current) {
-            setSaveState('dirty');
-          } else {
-            setSaveState('saved');
-            if (savedFlash.current) window.clearTimeout(savedFlash.current);
-            savedFlash.current = window.setTimeout(() => setSaveState('saved'), 1500);
-          }
-        }
-      } catch (error) {
-        if (version === saveVersion.current) setSaveState('dirty');
-        toast(error instanceof Error ? error.message : 'Could not save your changes.', 'error');
-      }
-    },
-    [pageId, toast]
-  );
-
-  const scheduleSave = useCallback(
-    (snapshot: Block[]) => {
-      dirtyRef.current = true;
-      setSaveState('dirty');
-      if (saveTimer.current) window.clearTimeout(saveTimer.current);
-      saveTimer.current = window.setTimeout(() => {
-        saveTimer.current = null;
-        dirtyRef.current = false;
-        performSave(snapshot);
-      }, 550);
-    },
-    [performSave]
-  );
-
   const applyBlocks = useCallback(
     (next: Block[], save = true) => {
       blocksRef.current = next;
       flushSync(() => setBlocks(next));
-      if (save) scheduleSave(next);
+      if (save) writer.edit(next);
     },
-    [scheduleSave]
+    [writer]
   );
-
-  useEffect(() => {
-    const handleBeforeUnload = () => {
-      if (!dirtyRef.current) return;
-      fetch(`/api/pages/${pageId}/blocks`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ blocks: blocksRef.current }),
-        keepalive: true,
-      }).catch(() => {});
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      if (saveTimer.current) window.clearTimeout(saveTimer.current);
-      if (dirtyRef.current) {
-        dirtyRef.current = false;
-        api.saveBlocks(pageId, blocksRef.current).catch(() => {});
-      }
-      if (savedFlash.current) window.clearTimeout(savedFlash.current);
-    };
-  }, [pageId]);
 
   const registerEditable = useCallback((id: string, el: HTMLDivElement | null) => {
     if (el) editableRefs.current.set(id, el);
@@ -717,11 +784,19 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
 
   const moveBlockBy = useCallback(
     (blockId: string, direction: -1 | 1) => {
-      const index = blocksRef.current.findIndex((block) => block.id === blockId);
-      const target = index + direction;
-      if (index < 0 || target < 0 || target >= blocksRef.current.length) return;
-      const next = [...blocksRef.current];
-      [next[index], next[target]] = [next[target], next[index]];
+      const source = [...blocksRef.current];
+      const index = source.findIndex((block) => block.id === blockId);
+      if (index < 0) return;
+      const siblingIndex = adjacentSiblingIndex(source, index, direction);
+      if (siblingIndex < 0) return;
+      const end = groupEnd(source, index);
+      const siblingEnd = groupEnd(source, siblingIndex);
+      const group = source.slice(index, end);
+      const sibling = source.slice(siblingIndex, siblingEnd);
+      const next =
+        direction === -1
+          ? [...source.slice(0, siblingIndex), ...group, ...sibling, ...source.slice(end)]
+          : [...source.slice(0, index), ...sibling, ...group, ...source.slice(siblingEnd)];
       applyBlocks(next);
       setBlockMenu(null);
       focusBlock(blockId, 'end');
@@ -1139,7 +1214,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <FileText size={18} />,
       group: 'Basic blocks',
       keywords: ['paragraph', 'plain'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'paragraph', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'paragraph', { clear: true }); } },
     },
     {
       id: 'h1',
@@ -1148,7 +1223,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <Heading1 size={18} />,
       group: 'Basic blocks',
       keywords: ['title', 'h1'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'h1', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'h1', { clear: true }); } },
     },
     {
       id: 'h2',
@@ -1157,7 +1232,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <Heading2 size={18} />,
       group: 'Basic blocks',
       keywords: ['h2'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'h2', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'h2', { clear: true }); } },
     },
     {
       id: 'h3',
@@ -1166,7 +1241,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <Heading3 size={18} />,
       group: 'Basic blocks',
       keywords: ['h3'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'h3', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'h3', { clear: true }); } },
     },
     {
       id: 'h4',
@@ -1175,7 +1250,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <Heading4 size={18} />,
       group: 'Basic blocks',
       keywords: ['h4'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'h4', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'h4', { clear: true }); } },
     },
     {
       id: 'bulleted',
@@ -1184,7 +1259,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <List size={18} />,
       group: 'Basic blocks',
       keywords: ['bullet', 'unordered', 'list'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'bulleted', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'bulleted', { clear: true }); } },
     },
     {
       id: 'numbered',
@@ -1193,7 +1268,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <ListOrdered size={18} />,
       group: 'Basic blocks',
       keywords: ['ordered', 'list'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'numbered', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'numbered', { clear: true }); } },
     },
     {
       id: 'todo',
@@ -1202,7 +1277,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <CheckSquare size={18} />,
       group: 'Basic blocks',
       keywords: ['task', 'checkbox'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'todo', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'todo', { clear: true }); } },
     },
     {
       id: 'toggle',
@@ -1211,7 +1286,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <ChevronRight size={18} />,
       group: 'Basic blocks',
       keywords: ['collapse', 'accordion'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'toggle', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'toggle', { clear: true }); } },
     },
     {
       id: 'quote',
@@ -1220,7 +1295,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <Quote size={18} />,
       group: 'Basic blocks',
       keywords: ['blockquote'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'quote', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'quote', { clear: true }); } },
     },
     {
       id: 'callout',
@@ -1229,7 +1304,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <span className="slash-emoji">💡</span>,
       group: 'Basic blocks',
       keywords: ['note', 'tip'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'callout', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'callout', { clear: true }); } },
     },
     {
       id: 'mcq',
@@ -1238,7 +1313,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <ListChecks size={18} />,
       group: 'Basic blocks',
       keywords: ['mcq', 'question', 'choice', 'quiz', 'multiple choice', '选择题', '题目'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'mcq', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'mcq', { clear: true }); } },
     },
     {
       id: 'divider',
@@ -1256,7 +1331,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <ImageIcon size={18} />,
       group: 'Media',
       keywords: ['picture', 'photo', 'file'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) openImageDialog({ afterId: b.id }); },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); openImageDialog({ afterId: b.id }); } },
     },
     {
       id: 'code',
@@ -1265,7 +1340,7 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       icon: <Code2 size={18} />,
       group: 'Media',
       keywords: ['snippet', 'pre'],
-      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { clearSlashText(b.id); applyType(b.id, 'code', { clear: true }); } },
+      action: () => { const b = slash && blocksRef.current.find((x) => x.id === slash.blockId); if (b) { applyType(b.id, 'code', { clear: true }); } },
     },
     {
       id: 'page',
@@ -1333,6 +1408,99 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       el.contentEditable = locked ? 'false' : 'true';
     });
   }, []);
+
+  const replaceLockedSelection = useCallback(
+    (range: Range, insertedHtml: string) => {
+      const root = containerRef.current;
+      if (!root || range.collapsed || !root.contains(range.commonAncestorContainer)) return false;
+      const startEditable = editableAt(range.startContainer, root);
+      const endEditable = editableAt(range.endContainer, root);
+      const startRow = blockRowAt(range.startContainer, root);
+      const endRow = blockRowAt(range.endContainer, root);
+      const startId = startRow?.dataset.blockId;
+      const endId = endRow?.dataset.blockId;
+      if (!startEditable || !endEditable || !startId || !endId) return false;
+
+      const startIndex = blocksRef.current.findIndex((block) => block.id === startId);
+      const endIndex = blocksRef.current.findIndex((block) => block.id === endId);
+      if (startIndex < 0 || endIndex < startIndex) return false;
+
+      const source = blocksRef.current;
+      const startBlock = source[startIndex];
+      const startBefore = htmlAtRangeBoundary(
+        startEditable,
+        range.startContainer,
+        range.startOffset,
+        'before'
+      );
+      const endAfter = htmlAtRangeBoundary(
+        endEditable,
+        range.endContainer,
+        range.endOffset,
+        'after'
+      );
+      let updatedStart = startBlock;
+
+      if (startEditable === endEditable) {
+        updatedStart = blockWithEditableHtml(
+          startBlock,
+          startEditable,
+          `${startBefore}${insertedHtml}${endAfter}`
+        );
+      } else if (startIndex === endIndex) {
+        const row = startRow;
+        const editables = row
+          ? Array.from(row.querySelectorAll<HTMLElement>('.block-editable'))
+          : [];
+        const firstField = editables.indexOf(startEditable);
+        const lastField = editables.indexOf(endEditable);
+        if (firstField < 0 || lastField < firstField) return false;
+        for (let fieldIndex = firstField; fieldIndex <= lastField; fieldIndex += 1) {
+          const field = editables[fieldIndex];
+          const html =
+            field === startEditable
+              ? `${startBefore}${insertedHtml}`
+              : field === endEditable
+                ? endAfter
+                : '';
+          updatedStart = blockWithEditableHtml(updatedStart, field, html);
+          field.innerHTML = html;
+        }
+      } else {
+        updatedStart = blockWithEditableHtml(
+          startBlock,
+          startEditable,
+          `${startBefore}${insertedHtml}${endAfter}`
+        );
+      }
+
+      startEditable.innerHTML = htmlForEditable(updatedStart, startEditable);
+      const next = source.filter((_, index) => index <= startIndex || index > endIndex);
+      next[startIndex] = updatedStart;
+
+      if (updatedStart.type === 'synced' && updatedStart.props.syncId) {
+        for (let index = 0; index < next.length; index += 1) {
+          const block = next[index];
+          if (
+            block.id !== updatedStart.id &&
+            block.type === 'synced' &&
+            block.props.syncId === updatedStart.props.syncId
+          ) {
+            next[index] = { ...block, html: updatedStart.html };
+          }
+        }
+      }
+
+      applyBlocks(next);
+      setEditingLocked(false);
+      setSlash(null);
+      lastSelectedRange.current = null;
+      setToolbar(null);
+      setCaret(startEditable, 'end');
+      return true;
+    },
+    [applyBlocks, setEditingLocked]
+  );
 
   /** Each block is its own contentEditable, so the native ⌘A only covers one block. */
   const selectAllBlocks = useCallback(() => {
@@ -1615,10 +1783,9 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   }, [toolbar]);
 
   /**
-   * Native selection is confined to one editing host, so as soon as a drag leaves
-   * the starting block we make the blocks read-only; the browser can then extend
-   * the normal document selection across the page. Editing resumes on the next
-   * click or keystroke, and stays available while copying.
+   * Native selection is confined to one editing host. When a drag crosses rows,
+   * make the fields read-only and extend a document range from the saved anchor.
+   * Clipboard and keyboard edits are applied to the block data before editing resumes.
    */
   useEffect(() => {
     const onMouseMove = (event: MouseEvent) => {
@@ -1628,21 +1795,30 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         dragSelect.current = null;
         return;
       }
-      if (editLocked.current) return;
       const root = containerRef.current;
       if (!root) return;
       const current = caretRangeAtPoint(event.clientX, event.clientY);
       if (!current) return;
-      const currentRow = blockRowAt(current.startContainer, root);
+      const currentEditable = editableAt(current.startContainer, root);
+      if (!currentEditable) return;
       if (!drag.extending) {
-        if (!currentRow || currentRow === drag.anchorRow) return;
+        if (currentEditable === drag.anchorEditable) return;
         drag.extending = true;
+        setEditingLocked(true);
+        setToolbar(null);
       }
-      setEditingLocked(true);
-      setToolbar(null);
+      setSelectionBetween(drag.anchorNode, drag.anchorOffset, current);
     };
 
-    const onMouseUp = () => {
+    const onMouseUp = (event: MouseEvent) => {
+      const drag = dragSelect.current;
+      const root = containerRef.current;
+      if (drag?.extending && event.button === 0 && root) {
+        const current = caretRangeAtPoint(event.clientX, event.clientY);
+        if (current && editableAt(current.startContainer, root)) {
+          setSelectionBetween(drag.anchorNode, drag.anchorOffset, current);
+        }
+      }
       dragSelect.current = null;
     };
 
@@ -1657,18 +1833,64 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       const key = event.key.toLowerCase();
       if (mod && !event.shiftKey && !event.altKey && key === 'a') {
         event.preventDefault();
+        event.stopPropagation();
         selectAllBlocks();
         return;
       }
-      if (mod && (key === 'c' || key === 'x')) return;
+      if (mod && (key === 'c' || key === 'x' || key === 'v')) return;
+      if (mod) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(event.key)) return;
-      // Any other key ends the whole-page selection; keep the editor usable.
-      event.preventDefault();
-      setEditingLocked(false);
+
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.rangeCount) {
+        const range = selection.getRangeAt(0).cloneRange();
+        const arrowKey = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key);
+        if (arrowKey && event.shiftKey) return;
+        if (arrowKey) {
+          const toEnd = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+          const node = toEnd ? range.endContainer : range.startContainer;
+          const offset = toEnd ? range.endOffset : range.startOffset;
+          const root = containerRef.current;
+          const target = root ? editableAt(node, root) : null;
+          if (target) {
+            event.preventDefault();
+            event.stopPropagation();
+            setEditingLocked(false);
+            target.focus();
+            const caret = document.createRange();
+            caret.setStart(node, offset);
+            caret.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(caret);
+            return;
+          }
+        }
+        let insertedHtml: string | null = null;
+        if (event.key === 'Backspace' || event.key === 'Delete') insertedHtml = '';
+        else if (event.key === 'Enter') insertedHtml = '<br>';
+        else if (!event.altKey && event.key.length === 1) insertedHtml = escapeHtml(event.key);
+        if (insertedHtml !== null && replaceLockedSelection(range, insertedHtml)) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+      }
+
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setEditingLocked(false);
         window.getSelection()?.removeAllRanges();
         return;
       }
+      // Any other key ends the whole-page selection; keep the editor usable.
+      event.preventDefault();
+      event.stopPropagation();
+      setEditingLocked(false);
       const root = containerRef.current;
       const editables = root ? Array.from(root.querySelectorAll<HTMLElement>('.block-editable')) : [];
       if (!editables.length) return;
@@ -1677,17 +1899,59 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       setCaret(target, toStart ? 'start' : 'end');
     };
 
+    const onCut = (event: Event) => {
+      if (!editLocked.current) return;
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+      const range = selection.getRangeAt(0).cloneRange();
+      const text = range.toString();
+      if (!replaceLockedSelection(range, '')) return;
+      (event as Event & { clipboardData: DataTransfer | null }).clipboardData?.setData(
+        'text/plain',
+        text
+      );
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    const onPaste = (event: Event) => {
+      if (!editLocked.current) return;
+      const root = containerRef.current;
+      if (!root) return;
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+      const range = selection.getRangeAt(0).cloneRange();
+      const clipboard = (event as Event & { clipboardData: DataTransfer | null }).clipboardData;
+      if (!clipboard) return;
+      const html = clipboard.getData('text/html');
+      const text = clipboard.getData('text/plain');
+      if (!html && !text) return;
+      const startRow = blockRowAt(range.startContainer, root);
+      const startBlock = blocksRef.current.find((block) => block.id === startRow?.dataset.blockId);
+      const insertedHtml = html
+        ? sanitizePastedHtml(html, startBlock?.type === 'mcq')
+        : escapeHtml(text).replace(/\r?\n/g, '<br>');
+      if (replaceLockedSelection(range, insertedHtml)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousedown', onMouseDown, true);
     window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('cut', onCut, true);
+    window.addEventListener('paste', onPaste, true);
     return () => {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('cut', onCut, true);
+      window.removeEventListener('paste', onPaste, true);
     };
-  }, [selectAllBlocks, setEditingLocked]);
+  }, [replaceLockedSelection, selectAllBlocks, setEditingLocked]);
 
   const handleEditorMouseDown = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -1700,9 +1964,9 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     const anchor = caretRangeAtPoint(event.clientX, event.clientY);
     if (!anchor) return;
     dragSelect.current = {
-      anchorRow:
-        blockRowAt(anchor.startContainer, root) ??
-        (editable.closest('.block-row') as HTMLElement | null),
+      anchorEditable: editable,
+      anchorNode: anchor.startContainer,
+      anchorOffset: anchor.startOffset,
       extending: false,
     };
   }, []);
@@ -2257,7 +2521,9 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       </button>
 
       <div className={cn('save-status', saveState)}>
-        {saveState === 'saving' ? (
+        {saveState === 'failed' ? (
+          <button className="btn small" onClick={() => void writer.flush()}>Save failed · Retry</button>
+        ) : saveState === 'saving' ? (
           <>
             <Loader2 size={12} className="spin" /> Saving…
           </>
@@ -2408,13 +2674,13 @@ const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
                 <MenuItem
                   icon={<ArrowUp size={16} />}
                   label="Move up"
-                  disabled={index === 0}
+                  disabled={adjacentSiblingIndex(blocks, index, -1) < 0}
                   onClick={() => moveBlockBy(block.id, -1)}
                 />
                 <MenuItem
                   icon={<ArrowDown size={16} />}
                   label="Move down"
-                  disabled={index === blocksRef.current.length - 1}
+                  disabled={adjacentSiblingIndex(blocks, index, 1) < 0}
                   onClick={() => moveBlockBy(block.id, 1)}
                 />
                 <MenuItem

@@ -1,3 +1,6 @@
+import os from 'node:os';
+import { createBackup } from './backup.js';
+import { revision, validateSnapshot } from './saves.js';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -32,10 +35,11 @@ import { migrateLegacySeedContent, seedDatabase } from './seed.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
-const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 seedDatabase();
 migrateLegacySeedContent();
+
+app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 if (process.env.QUILLIO_PASSWORD) {
   app.use((req, res, next) => {
@@ -52,12 +56,34 @@ if (process.env.QUILLIO_PASSWORD) {
 
 app.use(compression());
 app.use(express.json({ limit: '6mb' }));
-app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d', fallthrough: false }));
+app.use('/uploads', (req, res, next) => {
+  res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.set('X-Content-Type-Options', 'nosniff');
+  next();
+}, express.static(UPLOAD_DIR, { maxAge: '7d', fallthrough: false }));
 
 const api = express.Router();
 
-api.get('/health', (req, res) => {
-  res.json({ ok: true, version: pkg.version });
+let backingUp = false;
+api.post('/backup', async (req, res, next) => {
+  if (backingUp) return res.status(409).json({ error: 'Backup already running.' });
+  backingUp = true;
+  let temp;
+  try {
+    temp = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'quillio-export-'));
+    const file = path.join(temp, 'workspace.quillio');
+    await createBackup(db, UPLOAD_DIR, file);
+    res.set('Cache-Control', 'no-store');
+    await new Promise((resolve, reject) => {
+      res.download(file, 'Quillio-' + new Date().toISOString().slice(0, 10) + '.quillio',
+        error => error ? reject(error) : resolve());
+    });
+  } catch (error) {
+    next(error);
+  } finally {
+    backingUp = false;
+    if (temp) fs.promises.rm(temp, { recursive: true, force: true }).catch(console.error);
+  }
 });
 
 api.get('/bootstrap', (req, res) => {
@@ -120,6 +146,7 @@ api.get('/pages/:id', (req, res) => {
   const page = getPage(req.params.id);
   if (!page) return res.status(404).json({ error: 'Page not found.' });
   const payload = { page, blocks: getBlocks(page.id) };
+  payload.revision = revision(payload.blocks);
   if (page.type === 'database') payload.database = getDatabase(page.id);
   res.json(payload);
 });
@@ -176,6 +203,7 @@ api.post('/pages', (req, res) => {
 
   const page = getPage(id);
   const payload = { page, blocks: getBlocks(id) };
+  payload.revision = revision(payload.blocks);
   if (type === 'database') payload.database = getDatabase(id);
   res.status(201).json(payload);
 });
@@ -186,7 +214,13 @@ api.patch('/pages/:id', (req, res) => {
   const updates = {};
   const body = req.body || {};
 
-  if (typeof body.title === 'string') updates.title = body.title.slice(0, 500);
+  if (typeof body.title === 'string') {
+    if (body.title.length > 500) return res.status(422).json({ error: 'Title exceeds 500 characters.' });
+    if (body.previousTitle !== undefined && body.previousTitle !== row.title && body.title !== row.title) {
+      return res.status(409).json({ error: 'Title changed elsewhere. Reload to review your draft.' });
+    }
+    updates.title = body.title;
+  }
   if (body.icon !== undefined) updates.icon = body.icon ? String(body.icon).slice(0, 4000) : null;
   if (body.cover !== undefined) updates.cover = body.cover ? String(body.cover).slice(0, 4000) : null;
   if (body.favorite !== undefined) updates.favorite = body.favorite ? 1 : 0;
@@ -382,10 +416,9 @@ api.post('/pages/:id/restore', (req, res) => {
 api.put('/pages/:id/blocks', (req, res) => {
   const page = getPageRow(req.params.id);
   if (!page) return res.status(404).json({ error: 'Page not found.' });
-  const blocks = sanitizeBlocks(req.body?.blocks);
-  if (!blocks.length) {
-    blocks.push({ id: uid(), type: 'paragraph', html: '', props: {}, indent: 0 });
-  }
+  const error = validateSnapshot(req.body?.blocks);
+  if (error) return res.status(422).json({ error });
+  const blocks = sanitizeBlocks(req.body.blocks);
 
   const insert = db.prepare(
     `INSERT INTO blocks (id, page_id, type, html, props, indent, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -395,7 +428,11 @@ api.put('/pages/:id/blocks', (req, res) => {
      ON CONFLICT(id) DO UPDATE SET html = excluded.html, updated_at = excluded.updated_at`
   );
   const timestamp = now();
-  db.transaction(() => {
+  const saved = db.transaction(() => {
+    const current = revision(getBlocks(page.id));
+    // Retrying a committed write after a lost response must be idempotent.
+    if (current === revision(blocks)) return current;
+    if (current !== req.body.revision) return null;
     db.prepare('DELETE FROM blocks WHERE page_id = ?').run(page.id);
     blocks.forEach((block, index) => {
       insert.run(block.id, page.id, block.type, block.html, JSON.stringify(block.props), block.indent, index);
@@ -404,9 +441,10 @@ api.put('/pages/:id/blocks', (req, res) => {
       }
     });
     db.prepare('UPDATE pages SET updated_at = ? WHERE id = ?').run(timestamp, page.id);
-  })();
-
-  res.json({ ok: true, savedAt: timestamp });
+    return revision(getBlocks(page.id));
+  }).immediate();
+  if (!saved) return res.status(409).json({ error: 'Page changed elsewhere. Reload to review your draft.' });
+  res.json({ ok: true, savedAt: timestamp, revision: saved });
 });
 
 api.patch('/pages/:id/archive', (req, res) => {
@@ -817,7 +855,7 @@ app.use('/api', api);
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
-  const status = error?.code === 'LIMIT_FILE_SIZE' ? 413 : 500;
+  const status = error?.code === 'LIMIT_FILE_SIZE' ? 413 : error.status || 500;
   res.status(status).json({ error: error?.message || 'Something went wrong.' });
 });
 
@@ -838,7 +876,7 @@ if (fs.existsSync(dist)) {
  * Start the HTTP server. Used by `npm start`, Docker and the Electron shell.
  * Resolves once the socket is listening with the real port (handy for port 0).
  */
-export function startServer({ port = PORT, host = process.env.QUILLIO_HOST || '0.0.0.0' } = {}) {
+export function startServer({ port = PORT, host = process.env.QUILLIO_HOST || '127.0.0.1' } = {}) {
   return new Promise((resolve, reject) => {
     const server = app.listen(port, host);
     const onError = (error) => {

@@ -76,7 +76,7 @@ Or without Compose:
 
 ```bash
 docker build -t quillio .
-docker run -d --name quillio -p 4000:4000 -v quillio-data:/data quillio
+docker run -d --name quillio -p 127.0.0.1:4000:4000 -v quillio-data:/data quillio
 ```
 
 The container stores its data in the `/data` volume.
@@ -104,7 +104,9 @@ unsigned unless the `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`,
 | Variable          | Default  | Description                                              |
 | ----------------- | -------- | -------------------------------------------------------- |
 | `PORT`            | `4000`   | Port for the API and the built frontend.                 |
-| `QUILLIO_PASSWORD` | _(unset)_| Enables HTTP Basic auth. Leave unset for a private LAN.  |
+| `QUILLIO_HOST` | `127.0.0.1` | Node server bind address. Docker binds inside its container on all interfaces. |
+| `QUILLIO_BIND` | `127.0.0.1` | Compose host bind address for the published port. |
+| `QUILLIO_PASSWORD` | _(unset)_| Enables HTTP Basic auth. Set before sharing access.  |
 | `QUILLIO_DATA_DIR` | `./data` | Directory for `quillio.db` and uploaded images.           |
 
 Copy `.env.example` to `.env` and Quillio loads it automatically on startup. Real
@@ -143,7 +145,11 @@ key when it is available on the same machine as the server.
 
 ## Your data
 
-Everything lives in the `data/` directory next to the app:
+Download a **Settings → Workspace** backup to keep saved notes and images together.
+See [Backup and recovery](docs/backup.md) for desktop and server restore instructions.
+Unsaved drafts live in the current browser profile.
+
+The local Node server uses the following default directory:
 
 ```text
 data/
@@ -161,6 +167,10 @@ miss recent writes because SQLite uses WAL mode. Stop the server first, or use
 npm run dev      # API with watch mode + Vite dev server
 npm run build    # type-check, then build the frontend
 npm run typecheck
+npm run build
+npx playwright install chromium
+npm run test:browser
+npm run test:desktop
 npm run seed     # recreate the demo workspace (destructive)
 npm test         # run the server tests
 ```

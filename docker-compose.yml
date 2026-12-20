@@ -4,7 +4,7 @@ services:
     container_name: quillio
     restart: unless-stopped
     ports:
-      - "${PORT:-4000}:4000"
+      - "${QUILLIO_BIND:-127.0.0.1}:${PORT:-4000}:4000"
     environment:
       PORT: 4000
       QUILLIO_DATA_DIR: /data

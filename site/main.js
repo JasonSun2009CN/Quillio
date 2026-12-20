@@ -209,7 +209,7 @@ copyBtn?.addEventListener("click", async () => {
 
 function detectPlatform() {
   const ua = navigator.userAgent.toLowerCase();
-  if (ua.includes("mac")) return "mac";
+  if (/android|ipad|iphone|mac/.test(ua)) return null;
   if (ua.includes("win")) return "win";
   if (ua.includes("linux")) return "linux";
   return null;
@@ -219,17 +219,15 @@ function pickAsset(assets, platform) {
   const names = (asset) => asset.name.toLowerCase();
   const find = (test) => assets.find((asset) => test(names(asset)));
 
-  if (platform === "mac") {
-    return (
-      find((name) => name.endsWith(".dmg") && (name.includes("arm64") || name.includes("aarch64"))) ||
-      find((name) => name.endsWith(".dmg"))
-    );
+  if (platform === "mac-arm64" || platform === "mac-x64") {
+    return find(name => name.endsWith('-' + platform.slice(4) + '.dmg'));
   }
+  if (platform === "deb") return find(name => name.endsWith('.deb'));
   if (platform === "win") {
     return find((name) => name.endsWith(".exe"));
   }
   if (platform === "linux") {
-    return find((name) => name.endsWith(".appimage")) || find((name) => name.endsWith(".deb"));
+    return find((name) => name.endsWith(".appimage"));
   }
   return null;
 }
@@ -237,17 +235,25 @@ function pickAsset(assets, platform) {
 async function upgradeDownloads() {
   let release;
   try {
-    const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+    const response = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`, {
       headers: { Accept: "application/vnd.github+json" },
     });
     if (!response.ok) return;
-    release = await response.json();
+    const releases = (await response.json()).filter(item => !item.draft && item.assets?.length);
+    release = releases.find(item => !item.prerelease) || releases[0];
   } catch {
     return;
   }
 
   if (!release?.assets?.length) return;
 
+  if (release.prerelease) {
+    document.querySelectorAll('[data-download]').forEach(link => {
+      link.href = release.html_url;
+      link.title = release.tag_name;
+    });
+    return;
+  }
   const platform = detectPlatform();
   const primary = platform ? pickAsset(release.assets, platform) : null;
   const heroTitle = release.tag_name ? `Quillio ${release.tag_name}` : "Quillio";

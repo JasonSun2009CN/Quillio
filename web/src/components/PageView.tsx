@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { SaveQueue, type SaveState } from '../lib/autosave';
+import DraftRecovery from './DraftRecovery';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronRight,
@@ -84,9 +86,12 @@ export default function PageView({ pageId }: PageViewProps) {
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const iconButtonRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const titleTimer = useRef<number | null>(null);
-  const titleDirty = useRef(false);
-  const titleValue = useRef('');
+  const [titleStatus, setTitleStatus] = useState<SaveState>('saved');
+  const titleWriter = useMemo(() => new SaveQueue(pageId, payload?.page.title ?? '', (state, error) => {
+    setTitleStatus(state);
+    if (error) toast(error, 'error');
+  }), [pageId, payload, toast]);
+  useEffect(() => titleWriter.attach(), [titleWriter]);
   const autofocusDone = useRef(false);
 
   const livePage: Page | undefined = pages.find((page) => page.id === pageId) || payload?.page;
@@ -104,7 +109,6 @@ export default function PageView({ pageId }: PageViewProps) {
         if (!active) return;
         setPayload(data);
         setTitle(data.page.title);
-        titleValue.current = data.page.title;
         setBlocks(data.blocks);
         setDatabase(data.database);
         setLoading(false);
@@ -124,15 +128,6 @@ export default function PageView({ pageId }: PageViewProps) {
   }, [pageId]);
 
   useEffect(() => {
-    return () => {
-      if (titleTimer.current) window.clearTimeout(titleTimer.current);
-      if (titleDirty.current) {
-        api.patchPage(pageId, { title: titleValue.current }).catch(() => {});
-      }
-    };
-  }, [pageId]);
-
-  useEffect(() => {
     if (!livePage) return;
     document.title = `${livePage.title?.trim() || 'Untitled'} · Quillio`;
   }, [livePage?.title]);
@@ -141,7 +136,6 @@ export default function PageView({ pageId }: PageViewProps) {
     if (!livePage) return;
     if (document.activeElement === titleRef.current) return;
     if (title !== livePage.title) setTitle(livePage.title);
-    titleValue.current = livePage.title;
   }, [livePage?.title]);
 
   useEffect(() => {
@@ -157,15 +151,9 @@ export default function PageView({ pageId }: PageViewProps) {
   }, [payload]);
 
   const scheduleTitleSave = (value: string) => {
-    titleValue.current = value;
     setTitle(value);
-    titleDirty.current = true;
     updatePageLocal(pageId, { title: value });
-    if (titleTimer.current) window.clearTimeout(titleTimer.current);
-    titleTimer.current = window.setTimeout(() => {
-      titleDirty.current = false;
-      void patchPage(pageId, { title: titleValue.current });
-    }, 500);
+    titleWriter.edit(value);
   };
 
   const updateSettings = (patch: Partial<PageSettings>) => {
@@ -230,7 +218,7 @@ export default function PageView({ pageId }: PageViewProps) {
     );
   }
 
-  if (error || !livePage) {
+  if (error || !livePage || !payload) {
     return (
       <div className="page-view">
         <div className="page-topbar scrolled">
@@ -309,7 +297,12 @@ export default function PageView({ pageId }: PageViewProps) {
             </button>
           </div>
 
+          <DraftRecovery pageId={pageId} title={title} />
+          {titleStatus === 'failed' && (
+            <button className="btn small" onClick={() => void titleWriter.flush()}>Title save failed · Retry</button>
+          )}
           <textarea
+            maxLength={500}
             ref={titleRef}
             className="page-title"
             value={title}
@@ -338,6 +331,7 @@ export default function PageView({ pageId }: PageViewProps) {
               key={livePage.id}
               ref={editorRef}
               pageId={livePage.id}
+              revision={payload.revision}
               initialBlocks={blocks}
               onChange={setBlocks}
             />

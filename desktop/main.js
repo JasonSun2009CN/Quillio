@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, shell } from 'electron';
+import { app, BrowserWindow, dialog, shell, Menu, MenuItem } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,13 +54,55 @@ async function start() {
   if (!serverHandle) throw lastError ?? new Error('Could not find a free port.');
 
   createWindow(serverHandle.port);
+  const menu = Menu.getApplicationMenu() ?? new Menu();
+  menu.append(new MenuItem({ label: 'Workspace', submenu: [
+    { label: 'Restore Workspace Backup…', click: restoreWorkspace },
+    { label: 'Show Data Folder', click: () => shell.openPath(dataDir) },
+  ] }));
+  Menu.setApplicationMenu(menu);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(serverHandle.port);
   });
 }
 
+async function restoreWorkspace() {
+  const { canceled, filePaths } = await dialog.showOpenDialog({
+    title: 'Choose a trusted Quillio backup', properties: ['openFile'],
+    filters: [{ name: 'Quillio', extensions: ['quillio'] }],
+  });
+  if (canceled) return;
+  const root = app.getPath('userData');
+  const name = 'restored-' + Date.now();
+  try {
+    const { restoreBackup } = await import('../server/backup.js');
+    await restoreBackup(filePaths[0], path.join(root, name));
+    const { response } = await dialog.showMessageBox({
+      message: 'Open the restored copy on next launch?',
+      detail: 'Current workspace retained in ' + process.env.QUILLIO_DATA_DIR +
+        '\nRestored copy in ' + path.join(root, name),
+      buttons: ['Open on next launch', 'Keep current workspace'], cancelId: 1,
+    });
+    if (response === 0) {
+      const marker = path.join(root, 'active-workspace');
+      fs.writeFileSync(marker + '.tmp', name);
+      fs.renameSync(marker + '.tmp', marker);
+    }
+  } catch (error) {
+    dialog.showErrorBox('Restore failed', error.message);
+  }
+}
+
 function resolveDataDir() {
+  const marker = path.join(app.getPath('userData'), 'active-workspace');
+  if (fs.existsSync(marker)) {
+    const name = fs.readFileSync(marker, 'utf8').trim();
+    const directory = path.join(app.getPath('userData'), name);
+    if (!/^restored-\d+$/.test(name) || !fs.existsSync(path.join(directory, 'quillio.db'))) {
+      throw new Error('Restored workspace missing. Check ' + marker);
+    }
+    return directory;
+  }
   const dataDir = path.join(app.getPath('userData'), 'data');
   // Rebrand migration: the pre-rebrand desktop build kept its notes under the
   // old app-data folder. Copy them into Quillio's folder the first time the new
@@ -96,18 +138,41 @@ function createWindow(port) {
     },
   });
 
+  const window = mainWindow;
+  let closing = false;
+  window.on('close', async event => {
+    event.preventDefault();
+    if (closing) return;
+    closing = true;
+    const saved = await Promise.race([
+      window.webContents.executeJavaScript('window.quillioFlush?.() ?? true').catch(() => false),
+      new Promise(resolve => setTimeout(() => resolve(false), 10000)),
+    ]);
+    if (window.isDestroyed()) return;
+    if (!saved && dialog.showMessageBoxSync(window, {
+      message: 'Some changes have not been saved.',
+      buttons: ['Keep editing', 'Close anyway'], defaultId: 0, cancelId: 0,
+    }) === 0) {
+      closing = false;
+      quitting = false;
+      return;
+    }
+    window.destroy();
+    if (quitting) app.quit();
+  });
+
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (!url.startsWith(origin)) shell.openExternal(url);
+    if (/^https?:/i.test(url) && new URL(url).origin !== origin) void shell.openExternal(url);
     return { action: 'deny' };
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith(origin)) event.preventDefault();
+    if (new URL(url).origin !== origin) event.preventDefault();
   });
 
   mainWindow.loadURL(origin);
@@ -117,7 +182,16 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-app.on('before-quit', () => {
+let quitting = false;
+app.on('before-quit', event => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    event.preventDefault();
+    quitting = true;
+    mainWindow.close();
+  }
+});
+
+app.on('will-quit', () => {
   serverHandle?.server.close();
 });
 

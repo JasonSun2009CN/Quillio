@@ -1347,3 +1347,21 @@
 .mobile-sidebar-button {
   display: none;
 }
+
+.draft-notice {
+  margin: 12px 0 22px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.draft-notice p {
+  margin: 6px 0 12px;
+  color: var(--text-secondary);
+}
+
+.draft-notice button {
+  margin: 2px 6px 2px 0;
+}

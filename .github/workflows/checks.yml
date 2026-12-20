@@ -1,0 +1,28 @@
+name: Workspace checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - run: xvfb-run -a npm run test:desktop
+      - run: docker compose config --quiet
+      - name: Smoke test authenticated container
+        env:
+          QUILLIO_PASSWORD: isolated-ci
+        run: |
+          docker compose up -d --build --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:4000/api/health
+          curl -fsS -u "test:$QUILLIO_PASSWORD" http://127.0.0.1:4000/api/bootstrap >/dev/null

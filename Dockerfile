@@ -10,6 +10,7 @@ RUN npm run build
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
 ENV PORT=4000
+ENV QUILLIO_HOST=0.0.0.0
 ENV QUILLIO_DATA_DIR=/data
 WORKDIR /app
 

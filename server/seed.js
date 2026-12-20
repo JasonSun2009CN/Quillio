@@ -80,10 +80,8 @@ const mcq = (question, options, answerIndex, note = '') => ({
 });
 
 export function seedDatabase() {
-  if (db.prepare('SELECT COUNT(*) AS n FROM pages').get().n > 0) return false;
+  if (getMeta('seeded_at') || db.prepare('SELECT COUNT(*) AS n FROM pages').get().n > 0) return false;
 
-  setMeta('workspace_name', 'My Workspace');
-  setMeta('seeded_at', String(t));
 
   const welcomeId = uid();
   const guideId = uid();
@@ -93,6 +91,8 @@ export function seedDatabase() {
   const notesId = uid();
 
   db.transaction(() => {
+    setMeta('workspace_name', 'My Workspace');
+    setMeta('seeded_at', String(t));
     insertPage({
       id: welcomeId,
       title: 'Welcome to Quillio',
@@ -175,7 +175,7 @@ export function seedDatabase() {
         'Where does Quillio keep every page, block and database?',
         ['A Postgres table', 'One SQLite file', 'A folder of JSON files', 'A cloud bucket'],
         1,
-        'One SQLite file — that is why backing up the workspace is just copying a folder.'
+        'Download a workspace backup in Settings to include notes and uploaded images.'
       ),
       p(''),
       h2('Pages inside pages'),
@@ -224,7 +224,7 @@ export function seedDatabase() {
       h2('Databases'),
       p('Create a database from the sidebar <strong>+</strong> menu. Add properties, switch views, and open rows to edit them in a side panel.'),
       h2('Your data'),
-      p('Everything lives in a single SQLite file under <code>data/quillio.db</code>. Back it up by copying that file.'),
+      p('Use Settings → Workspace to back up your database and uploaded images together.'),
     ]);
 
     insertBlocks(shortcutsId, [
@@ -380,24 +380,28 @@ const LEGACY_SEED_TEXT = [
   ],
   [
     `Everything lives in a single SQLite file under <code>data/${LEGACY_DB_FILE}</code>. Back it up by copying that file.`,
-    'Everything lives in a single SQLite file under <code>data/quillio.db</code>. Back it up by copying that file.',
+    'Use Settings → Workspace to back up your database and uploaded images together.',
   ],
 ];
 
 export function migrateLegacySeedContent() {
-  if (getMeta('rebrand_content') === 'quillio-v2') return 0;
+  if (getMeta('rebrand_content') === 'quillio-v3') return 0;
 
   let changed = 0;
   changed += db
     .prepare('UPDATE pages SET title = ? WHERE title = ?')
     .run('Welcome to Quillio', `Welcome to ${LEGACY_NAME}`).changes;
 
+  changed += db.prepare('UPDATE blocks SET html = ? WHERE html = ?').run(
+    'Use Settings → Workspace to back up your database and uploaded images together.',
+    'Everything lives in a single SQLite file under <code>data/quillio.db</code>. Back it up by copying that file.'
+  ).changes;
   const updateBlock = db.prepare('UPDATE blocks SET html = ? WHERE html = ?');
   for (const [from, to] of LEGACY_SEED_TEXT) {
     changed += updateBlock.run(to, from).changes;
   }
 
-  setMeta('rebrand_content', 'quillio-v2');
+  setMeta('rebrand_content', 'quillio-v3');
   return changed;
 }
 

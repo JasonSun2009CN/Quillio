@@ -29,13 +29,19 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       // ignore
     }
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: response.status });
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
 export const api = {
+  backup: async () => {
+    const response = await fetch('/api/backup', { method: 'POST' });
+    if (!response.ok) throw new Error('Backup failed. Check available space and try again.');
+    return response.blob();
+  },
+
   bootstrap: () => request<WorkspaceBootstrap>('/api/bootstrap'),
 
   getPage: (id: string) => request<PagePayload>(`/api/pages/${id}`),
@@ -82,10 +88,15 @@ export const api = {
 
   emptyTrash: () => request<{ ok: boolean }>('/api/trash/empty', { method: 'POST' }),
 
-  saveBlocks: (id: string, blocks: Block[]) =>
-    request<{ ok: boolean; savedAt: number }>(`/api/pages/${id}/blocks`, {
+  saveTitle: (id: string, title: string, previousTitle: string, keepalive = false) =>
+    request<{ page: Page }>(`/api/pages/${id}`, {
+      method: 'PATCH', body: JSON.stringify({ title, previousTitle }), keepalive,
+    }),
+
+  saveBlocks: (id: string, blocks: Block[], revision: string, keepalive = false) =>
+    request<{ ok: boolean; savedAt: number; revision: string }>(`/api/pages/${id}/blocks`, {
       method: 'PUT',
-      body: JSON.stringify({ blocks }),
+      body: JSON.stringify({ blocks, revision }), keepalive,
     }),
 
   search: (q: string) =>

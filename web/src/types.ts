@@ -127,6 +127,7 @@ export interface DbRow {
 }
 
 export interface PagePayload {
+  revision: string;
   page: Page;
   blocks: Block[];
   database?: Database;

@@ -1,3 +1,4 @@
+import { flushChanges } from '../lib/autosave';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -203,6 +204,23 @@ export default function SettingsModal() {
     saveAIConfig(trimmed);
     toast('AI settings saved', 'success');
     setSettingsOpen(false);
+  };
+
+  const [backingUp, setBackingUp] = useState(false);
+  const downloadBackup = async () => {
+    setBackingUp(true);
+    try {
+      if (!await flushChanges()) throw new Error('Resolve unsaved edits before backing up.');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(await api.backup());
+      link.download = 'Quillio-' + new Date().toISOString().slice(0, 10) + '.quillio';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Backup failed.', 'error');
+    } finally {
+      setBackingUp(false);
+    }
   };
 
   const saveWorkspace = async () => {
@@ -535,6 +553,14 @@ export default function SettingsModal() {
                     Save
                   </button>
                 </div>
+              </div>
+
+              <div className="draft-notice">
+                <strong>Workspace backup</strong>
+                <p>Includes saved pages, databases, trash and uploaded images. Local drafts and AI keys stay on this device.</p>
+                <button className="btn small" disabled={backingUp} onClick={downloadBackup}>
+                  {backingUp ? 'Preparing backup…' : 'Download backup'}
+                </button>
               </div>
 
               <div className="stats-grid">

@@ -1,6 +1,6 @@
 {
   "name": "quillio",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "private": true,
   "description": "An open-source, self-hosted workspace with a block editor, databases, and bring-your-own-key AI.",
   "author": "Quillio contributors <quillio@users.noreply.github.com>",
@@ -20,17 +20,23 @@
     "dist:win": "npm run build && electron-builder --win",
     "dist:linux": "npm run build && electron-builder --linux",
     "seed": "node server/seed.js --force",
-    "test": "node --test server/*.test.js"
+    "test": "node --test server/*.test.js",
+    "restore": "node server/restore.js",
+    "test:browser": "playwright test tests/editor.spec.js",
+    "test:desktop": "node tests/desktop.js"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",
     "compression": "^1.7.5",
     "express": "^4.21.2",
+    "idb-keyval": "^6.3.0",
     "katex": "^0.19.1",
     "multer": "^2.5.0",
-    "sanitize-html": "^2.14.0"
+    "sanitize-html": "^2.14.0",
+    "tar": "^7.5.22"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
